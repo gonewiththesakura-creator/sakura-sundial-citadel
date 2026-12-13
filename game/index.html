@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sundial Citadel: Tide &amp; Terrace</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <main id="viewport">
+    <canvas id="arena-canvas" width="1280" height="720"></canvas>
+
+    <!-- In-Battle Tactical HUD -->
+    <section id="battle-hud" class="hud-layer">
+      <header class="top-bar">
+        <div class="sundial-widget">
+          <svg class="sundial-svg" viewBox="0 0 64 64" width="48" height="48" aria-hidden="true">
+            <circle cx="32" cy="32" r="28" fill="#172a3a" stroke="#f4c150" stroke-width="3" />
+            <circle cx="32" cy="32" r="21" fill="none" stroke="rgba(244,193,80,0.45)" stroke-width="1.5" stroke-dasharray="3 3" />
+            <g id="sundial-needle" style="transform-origin:32px 32px;">
+              <polygon points="32,7 36,32 32,38 28,32" fill="#ffd166" />
+            </g>
+            <circle cx="32" cy="32" r="4" fill="#fff3b0" />
+          </svg>
+          <div class="sundial-meta">
+            <div class="meta-top">
+              <span id="turn-badge" class="turn-pill">TURN 1</span>
+              <span id="island-badge" class="island-pill">Terraces of Delos</span>
+            </div>
+            <div class="meta-phase">
+              <span id="phase-label" class="phase-tag sunlit">SUNLIT ZENITH</span>
+              <span id="phase-bonus" class="phase-bonus">+1 Solar DMG · +1 Charge</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="turn-order-box">
+          <div class="order-caption">TURN ORDER</div>
+          <div id="turn-order-list" class="turn-order-list"></div>
+        </div>
+
+        <div class="top-actions">
+          <div class="shard-pill" title="Solar Shards">☀ <span id="shards-count">4</span></div>
+          <button id="map-btn" type="button" class="nav-btn">Map</button>
+          <button id="mute-btn" type="button" class="nav-btn">SFX: ON</button>
+        </div>
+      </header>
+
+      <footer class="bottom-bar">
+        <div class="hero-card">
+          <div id="hero-title" class="hero-title">Kallisto · Gale Lancer</div>
+          <div id="hero-stats" class="hero-stats">HP 11/11 · Shield 0 · Move 4</div>
+          <div id="status-line" class="status-line">Select tile to move or target to strike.</div>
+        </div>
+
+        <div id="ability-buttons" class="ability-buttons"></div>
+
+        <button id="end-turn-btn" type="button" class="end-turn-btn">End Turn [Space]</button>
+      </footer>
+    </section>
+
+    <!-- Aegean Archipelago Campaign Map Overlay -->
+    <section id="campaign-panel" class="overlay-layer hidden">
+      <header class="campaign-header">
+        <div class="brand-title">SUNDIAL CITADEL: TIDE &amp; TERRACE</div>
+        <div class="brand-sub">Aegean Archipelago Campaign · Click an Island Beacon to Select</div>
+      </header>
+      <footer class="campaign-footer">
+        <div class="campaign-info">
+          <h2 id="campaign-island-title">Island 1/5: Terraces of Delos</h2>
+          <p id="campaign-island-lore">An elevated marble headland overlooking turquoise coves.</p>
+        </div>
+        <div class="campaign-btns">
+          <button id="campaign-armory-btn" type="button" class="secondary-btn">Squad Armory</button>
+          <button id="campaign-deploy-btn" type="button" class="primary-btn">Deploy Squad</button>
+        </div>
+      </footer>
+    </section>
+
+    <!-- Victory Summary & Squad Armory Overlay -->
+    <section id="armory-panel" class="overlay-layer armory-backdrop hidden">
+      <div class="armory-modal">
+        <header class="armory-header">
+          <div>
+            <h2>CITADEL CLEARED · SQUAD ARMORY</h2>
+            <div id="armory-stats" class="armory-stats"></div>
+          </div>
+          <div id="armory-shards" class="shard-banner">4 Solar Shards Available</div>
+        </header>
+        <div id="armory-grid" class="armory-grid"></div>
+        <footer class="armory-footer">
+          <button id="armory-map-btn" type="button" class="secondary-btn">Archipelago Map</button>
+          <button id="armory-next-btn" type="button" class="primary-btn">Deploy Next Island</button>
+        </footer>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+[
+  { "name": "1-tactics-cover.jpg", "query": "?shot=cover&seed=101" },
+  { "name": "2-chain-combo.jpg", "query": "?shot=combo&seed=101" },
+  { "name": "3-campaign-map.jpg", "query": "?shot=campaign&seed=101" },
+  { "name": "4-squad-armory.jpg", "query": "?shot=armory&seed=101" }
+]
