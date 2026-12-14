@@ -1,9 +1,24 @@
-// DOM HUD controller: Turn Order bar, Golden Sundial widget, Ability Dock,
-// Campaign Map overlay, and Victory / Squad Armory screen.
+// DOM HUD controller: Turn Order with class badges, Attack Forecast card,
+// Mission Reconnaissance preview, and Squad Armory loadout with portrait deltas.
 
-import { ARMORY_UPGRADES } from './units.js';
+import { ARMORY_UPGRADES, ENEMY_TEMPLATES, HERO_TEMPLATES } from './units.js';
 import { ISLAND_CAMPAIGN } from './maps.js';
-import { PHASE_SUNLIT, getSundialAngle } from './tactics.js';
+import { PHASE_SUNLIT, computeDamageForecast, getSundialAngle } from './forecast.js';
+
+const ROLE_TAGS = {
+  lancer: 'Lancer',
+  warden: 'Warden',
+  arcanist: 'Arcanist',
+  ram: 'Ram',
+  mortar: 'Mortar',
+  harrier: 'Harrier',
+};
+
+const PORTRAIT_SVGS = {
+  lancer: '<svg viewBox="0 0 36 36" width="32" height="32"><circle cx="18" cy="19" r="9" fill="#2ec4d6"/><path d="M12 11 Q18 3 25 12" fill="#f4b942"/><path d="M9 30 L28 6" stroke="#ffe082" stroke-width="2.5"/></svg>',
+  warden: '<svg viewBox="0 0 36 36" width="32" height="32"><rect x="10" y="10" width="16" height="18" rx="4" fill="#e07a3f"/><circle cx="23" cy="21" r="8" fill="#c85a32" stroke="#ffd166" stroke-width="2"/><circle cx="23" cy="21" r="2.5" fill="#ffd166"/></svg>',
+  arcanist: '<svg viewBox="0 0 36 36" width="32" height="32"><circle cx="18" cy="16" r="10" fill="none" stroke="#ffd166" stroke-width="2"/><polygon points="18,12 26,30 10,30" fill="#f5b82e"/><polygon points="8,7 11,12 8,17 5,12" fill="#4ae3e8"/></svg>',
+};
 
 export function createUI(callbacks) {
   const el = {
@@ -21,16 +36,24 @@ export function createUI(callbacks) {
     heroTitle: document.getElementById('hero-title'),
     heroStats: document.getElementById('hero-stats'),
     abilityButtons: document.getElementById('ability-buttons'),
+    forecastHeadline: document.getElementById('forecast-headline'),
+    forecastFormula: document.getElementById('forecast-formula'),
     statusLine: document.getElementById('status-line'),
     endTurnBtn: document.getElementById('end-turn-btn'),
     muteBtn: document.getElementById('mute-btn'),
     mapBtn: document.getElementById('map-btn'),
     campaignTitle: document.getElementById('campaign-island-title'),
     campaignLore: document.getElementById('campaign-island-lore'),
+    mpTitle: document.getElementById('mp-title'),
+    mpTerrain: document.getElementById('mp-terrain'),
+    mpHazards: document.getElementById('mp-hazards'),
+    mpEnemies: document.getElementById('mp-enemies'),
+    mpReward: document.getElementById('mp-reward'),
     campaignDeployBtn: document.getElementById('campaign-deploy-btn'),
     campaignArmoryBtn: document.getElementById('campaign-armory-btn'),
     armoryShards: document.getElementById('armory-shards'),
     armoryStats: document.getElementById('armory-stats'),
+    armorySquadRow: document.getElementById('armory-squad-row'),
     armoryGrid: document.getElementById('armory-grid'),
     armoryNextBtn: document.getElementById('armory-next-btn'),
     armoryMapBtn: document.getElementById('armory-map-btn'),
@@ -55,21 +78,17 @@ export function createUI(callbacks) {
     const totalEnemies = state.stats.initialEnemies || state.units.filter((u) => u.team === 'enemy').length;
     const aliveEnemies = state.units.filter((u) => u.alive && u.team === 'enemy').length;
     const defeatedEnemies = Math.max(0, totalEnemies - aliveEnemies);
+
     el.turnBadge.textContent = `TURN ${state.turnNumber}`;
     el.islandBadge.textContent = `${state.islandName}`;
-    if (el.objectiveBadge) {
-      el.objectiveBadge.textContent = `DEFEAT FOES ${defeatedEnemies}/${totalEnemies}`;
-    }
+    el.objectiveBadge.textContent = `DEFEAT FOES ${defeatedEnemies}/${totalEnemies}`;
     el.phaseLabel.textContent = isSunlit ? 'SUNLIT ZENITH' : 'DUSK SHADOW';
     el.phaseLabel.className = isSunlit ? 'phase-tag sunlit' : 'phase-tag dusk';
     el.phaseBonus.textContent = isSunlit ? '+1 Solar DMG · +1 Charge' : '-1 Incoming DMG · +15% Dodge';
     el.shardsCount.textContent = `${totalShards}`;
     el.muteBtn.textContent = muted ? 'SFX: OFF' : 'SFX: ON';
+    el.sundialNeedle.style.transform = `rotate(${Math.round((getSundialAngle(state.turnNumber) * 180) / Math.PI)}deg)`;
 
-    const deg = Math.round((getSundialAngle(state.turnNumber) * 180) / Math.PI);
-    el.sundialNeedle.style.transform = `rotate(${deg}deg)`;
-
-    // Turn Order initiative strip
     el.turnOrderList.innerHTML = '';
     for (const id of state.turnOrder) {
       const unit = state.units.find((u) => u.id === id && u.alive);
@@ -77,12 +96,12 @@ export function createUI(callbacks) {
       const chip = document.createElement('button');
       chip.type = 'button';
       chip.className = `turn-chip ${unit.team}${unit.id === state.selectedUnitId ? ' selected' : ''}`;
-      const done = unit.team === 'hero' && unit.moved && unit.acted;
-      if (done) chip.classList.add('done');
+      if (unit.team === 'hero' && unit.moved && unit.acted) chip.classList.add('done');
 
       const hpPct = Math.round((unit.hp / unit.maxHp) * 100);
+      const role = ROLE_TAGS[unit.archetype] || '';
       chip.innerHTML = `
-        <span class="chip-name">${unit.name}</span>
+        <span class="chip-top"><span class="chip-name">${unit.name}</span><span class="chip-role">${role}</span></span>
         <span class="chip-hp-bar"><span style="width:${hpPct}%"></span></span>
       `;
       if (unit.team === 'hero') {
@@ -91,7 +110,6 @@ export function createUI(callbacks) {
       el.turnOrderList.appendChild(chip);
     }
 
-    // Bottom Ability Dock for selected hero
     const hero = state.units.find((u) => u.id === state.selectedUnitId && u.alive);
     if (hero && hero.team === 'hero') {
       el.heroTitle.textContent = `${hero.name} · ${hero.title}`;
@@ -104,46 +122,93 @@ export function createUI(callbacks) {
         btn.className = `ability-btn${active ? ' active' : ''}`;
         btn.disabled = hero.acted || ab.currentCd > 0;
         const cdText = ab.currentCd > 0 ? `CD ${ab.currentCd}` : hero.acted ? 'USED' : `[${ab.key}]`;
-        btn.innerHTML = `
-          <div class="ab-head"><strong>${ab.name}</strong><span class="ab-key">${cdText}</span></div>
-          <div class="ab-desc">${ab.desc}</div>
-        `;
+        btn.innerHTML = `<div class="ab-head"><strong>${ab.name}</strong><span class="ab-key">${cdText}</span></div><div class="ab-desc">${ab.desc}</div>`;
         btn.addEventListener('click', () => callbacks.onSelectAbility(idx));
         el.abilityButtons.appendChild(btn);
       });
+
+      // Live Attack Forecast Breakdown Card
+      const ab = hero.abilities[state.selectedAbilityIdx];
+      const hovered = state.hoveredTile;
+      const isTarget = hovered && state.targetTiles.some((t) => t.x === hovered.x && t.y === hovered.y);
+      const fc = isTarget && ab ? computeDamageForecast(state, hero, ab, hovered.x, hovered.y) : null;
+      if (fc) {
+        el.forecastHeadline.textContent = `${fc.abilityName}: ${fc.headline}`;
+        el.forecastFormula.textContent = fc.formula;
+      } else {
+        el.forecastHeadline.textContent = ab ? `${ab.name} · Ready` : 'Select Ability';
+        el.forecastFormula.textContent = 'Hover dashed target tile for DMG, Hit% & Push';
+      }
     } else {
       el.heroTitle.textContent = 'Select a Hero';
       el.heroStats.textContent = '';
       el.abilityButtons.innerHTML = '';
+      el.forecastHeadline.textContent = 'Hover target to preview DMG';
+      el.forecastFormula.textContent = 'Terrain, Sundial & Push physics';
     }
 
     el.statusLine.textContent = state.outcome
       ? state.outcome === 'victory'
         ? 'VICTORY! All citadel raiders defeated.'
         : 'DEFEAT! Squad overwhelmed — retry island.'
-      : state.combatLog[0] || 'Click cyan tiles to move, amber tiles to strike.';
+      : state.combatLog[0] || 'Click cyan tiles to move, dashed tiles to strike.';
     el.endTurnBtn.textContent = state.outcome === 'defeat' ? 'Retry Island' : 'End Turn [Space]';
   }
 
   function renderCampaignOverlay(currentIslandIdx, completedIds, totalShards) {
     const isl = ISLAND_CAMPAIGN[currentIslandIdx] || ISLAND_CAMPAIGN[0];
     const isDone = completedIds.includes(isl.id);
+    const flat = isl.rows.join('');
+    const hazards = [];
+    if (flat.includes('Z')) hazards.push('Olive-Oil Braziers');
+    if (flat.includes('P')) hazards.push('Solar Crystal Prisms');
+    if (flat.includes('O')) hazards.push('Olive Cover');
+    if (flat.includes('B')) hazards.push('Sundial Beacon');
+
+    const enemyCounts = {};
+    for (const e of isl.enemies) {
+      const name = ENEMY_TEMPLATES[e.key]?.name || e.key;
+      enemyCounts[name] = (enemyCounts[name] || 0) + 1;
+    }
+
     el.campaignTitle.textContent = `Island ${currentIslandIdx + 1}/5: ${isl.name} — ${isl.subtitle}`;
-    el.campaignLore.textContent = `${isl.lore} (Reward: +${isl.rewardShards} Solar Shards · Squad Shards: ${totalShards})`;
+    el.campaignLore.textContent = `${isl.lore} (Squad Solar Shards: ${totalShards})`;
+    el.mpTitle.textContent = `${currentIslandIdx + 1}. ${isl.name}`;
+    el.mpTerrain.innerHTML = `<strong>Terrain:</strong> 3-Elevation Limestone &amp; Sea Cliffs`;
+    el.mpHazards.innerHTML = `<strong>Hazards:</strong> ${hazards.join(' · ')}`;
+    el.mpEnemies.innerHTML = `<strong>Garrison:</strong> ${Object.entries(enemyCounts).map(([k, v]) => `${v}× ${k}`).join(', ')}`;
+    el.mpReward.textContent = isDone ? `Cleared ✓ · Replay Bonus Available` : `Victory Reward: +${isl.rewardShards} Solar Shards`;
     el.campaignDeployBtn.textContent = isDone ? `Replay ${isl.name}` : `Deploy to ${isl.name}`;
   }
 
-  function renderArmoryOverlay(lastOutcomeStats, totalShards, purchasedIds, currentIslandIdx) {
+  function renderArmoryOverlay(lastOutcomeStats, totalShards, purchasedIds, currentIslandIdx, modifiers = {}) {
     el.armoryShards.textContent = `${totalShards} Solar Shards Available`;
-    if (lastOutcomeStats) {
-      el.armoryStats.innerHTML = `
-        <span class="stat-pill">Victory: ${lastOutcomeStats.islandName}</span>
-        <span class="stat-pill">Water KOs: ${lastOutcomeStats.waterKos}</span>
-        <span class="stat-pill">Wall Crashes: ${lastOutcomeStats.wallCrashes}</span>
-        <span class="stat-pill">High Ground Hits: ${lastOutcomeStats.highGroundHits}</span>
+    el.armoryStats.innerHTML = lastOutcomeStats
+      ? `<span class="stat-pill">Victory: ${lastOutcomeStats.islandName}</span>
+         <span class="stat-pill">Water KOs: ${lastOutcomeStats.waterKos}</span>
+         <span class="stat-pill">Wall Crashes: ${lastOutcomeStats.wallCrashes}</span>
+         <span class="stat-pill">High Ground: ${lastOutcomeStats.highGroundHits}</span>`
+      : `<span class="stat-pill">Squad Armory · Equip Solar Relics</span>`;
+
+    // Hero loadout cards with portrait silhouettes & stat delta previews
+    el.armorySquadRow.innerHTML = '';
+    for (const h of HERO_TEMPLATES) {
+      const card = document.createElement('div');
+      card.className = 'squad-loadout-card';
+      const moveBonus = modifiers.moveBonus || 0;
+      const dmgDelta = h.id === 'lancer' && modifiers.lancerDmg ? `DMG 4 → ${4 + modifiers.lancerDmg}` :
+        h.id === 'arcanist' && modifiers.beamRange ? `Range 4 → ${4 + modifiers.beamRange}` :
+        h.id === 'warden' && modifiers.wardenHp ? `HP 15 → ${15 + modifiers.wardenHp}` :
+        `HP ${h.maxHp} · Move ${h.move}${moveBonus ? ` → ${h.move + moveBonus}` : ''}`;
+      const extra = modifiers.startShield ? ` · +${modifiers.startShield} Shield` : '';
+      card.innerHTML = `
+        <div class="squad-portrait">${PORTRAIT_SVGS[h.id] || ''}</div>
+        <div class="squad-meta">
+          <h4>${h.name} · ${h.title}</h4>
+          <div class="squad-deltas">${dmgDelta}${extra}</div>
+        </div>
       `;
-    } else {
-      el.armoryStats.innerHTML = `<span class="stat-pill">Squad Armory · Equip Solar Relics</span>`;
+      el.armorySquadRow.appendChild(card);
     }
 
     el.armoryGrid.innerHTML = '';
@@ -152,10 +217,7 @@ export function createUI(callbacks) {
       const card = document.createElement('div');
       card.className = `armory-card${owned ? ' owned' : ''}`;
       card.innerHTML = `
-        <div class="arm-top">
-          <span class="arm-hero">${upg.hero}</span>
-          <span class="arm-cost">${owned ? 'EQUIPPED' : `${upg.cost} Shards`}</span>
-        </div>
+        <div class="arm-top"><span class="arm-hero">${upg.hero}</span><span class="arm-cost">${owned ? 'EQUIPPED' : `${upg.cost} Shards`}</span></div>
         <h3>${upg.name}</h3>
         <p>${upg.desc}</p>
       `;
@@ -173,10 +235,5 @@ export function createUI(callbacks) {
     el.armoryNextBtn.textContent = `Deploy: ${ISLAND_CAMPAIGN[nextIdx].name}`;
   }
 
-  return {
-    setScreen,
-    renderBattleHud,
-    renderCampaignOverlay,
-    renderArmoryOverlay,
-  };
+  return { setScreen, renderBattleHud, renderCampaignOverlay, renderArmoryOverlay };
 }

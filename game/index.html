@@ -14,7 +14,7 @@
     <section id="battle-hud" class="hud-layer">
       <header class="top-bar">
         <div class="sundial-widget">
-          <svg class="sundial-svg" viewBox="0 0 64 64" width="48" height="48" aria-hidden="true">
+          <svg class="sundial-svg" viewBox="0 0 64 64" width="46" height="46" aria-hidden="true">
             <circle cx="32" cy="32" r="28" fill="#172a3a" stroke="#f4c150" stroke-width="3" />
             <circle cx="32" cy="32" r="21" fill="none" stroke="rgba(244,193,80,0.45)" stroke-width="1.5" stroke-dasharray="3 3" />
             <g id="sundial-needle" style="transform-origin:32px 32px;">
@@ -56,6 +56,12 @@
 
         <div id="ability-buttons" class="ability-buttons"></div>
 
+        <div id="forecast-card" class="forecast-card">
+          <div class="fc-label">ATTACK FORECAST</div>
+          <div id="forecast-headline" class="fc-headline">Hover target to preview DMG</div>
+          <div id="forecast-formula" class="fc-formula">Terrain, Sundial &amp; Push physics</div>
+        </div>
+
         <button id="end-turn-btn" type="button" class="end-turn-btn">End Turn [Space]</button>
       </footer>
     </section>
@@ -64,8 +70,18 @@
     <section id="campaign-panel" class="overlay-layer hidden">
       <header class="campaign-header">
         <div class="brand-title">SUNDIAL CITADEL: TIDE &amp; TERRACE</div>
-        <div class="brand-sub">Aegean Archipelago Campaign · Click an Island Beacon to Select</div>
+        <div class="brand-sub">Aegean Archipelago Campaign · Click an Island Citadel to Inspect &amp; Deploy</div>
       </header>
+
+      <aside class="mission-preview-card">
+        <div class="mp-kicker">MISSION RECONNAISSANCE</div>
+        <h3 id="mp-title">3. Sunken Amphitheater</h3>
+        <div id="mp-terrain" class="mp-row"></div>
+        <div id="mp-hazards" class="mp-row"></div>
+        <div id="mp-enemies" class="mp-row"></div>
+        <div id="mp-reward" class="mp-reward"></div>
+      </aside>
+
       <footer class="campaign-footer">
         <div class="campaign-info">
           <h2 id="campaign-island-title">Island 1/5: Terraces of Delos</h2>
@@ -78,16 +94,17 @@
       </footer>
     </section>
 
-    <!-- Victory Summary & Squad Armory Overlay -->
+    <!-- Victory Summary & Squad Armory Loadout Overlay -->
     <section id="armory-panel" class="overlay-layer armory-backdrop hidden">
       <div class="armory-modal">
         <header class="armory-header">
           <div>
-            <h2>CITADEL CLEARED · SQUAD ARMORY</h2>
+            <h2>CITADEL CLEARED · SQUAD ARMORY &amp; LOADOUT</h2>
             <div id="armory-stats" class="armory-stats"></div>
           </div>
           <div id="armory-shards" class="shard-banner">4 Solar Shards Available</div>
         </header>
+        <div id="armory-squad-row" class="armory-squad-row"></div>
         <div id="armory-grid" class="armory-grid"></div>
         <footer class="armory-footer">
           <button id="armory-map-btn" type="button" class="secondary-btn">Archipelago Map</button>

@@ -1,5 +1,5 @@
 // Top-level game orchestrator: manages campaign progression, Armory upgrades,
-// battle input, animation loop, and deterministic ?shot= staging scenes.
+// battle input, live move-path previews, and deterministic ?shot= staging scenes.
 
 import { ARMORY_UPGRADES } from './units.js';
 import { ISLAND_CAMPAIGN } from './maps.js';
@@ -7,6 +7,7 @@ import {
   PHASE_DUSK,
   addFloatingText,
   beginPlayerTurn,
+  computeMovePath,
   createBattleState,
   executeAbility,
   getAbilityTargetTiles,
@@ -28,7 +29,7 @@ export function startSundialGame(canvas) {
   const seed = Number(params.get('seed')) || 101;
 
   const campaign = {
-    screen: 'battle', // 'battle' | 'campaign' | 'armory'
+    screen: 'battle',
     currentIslandIdx: 0,
     completedIds: [],
     totalShards: 4,
@@ -56,6 +57,7 @@ export function startSundialGame(canvas) {
       if (battle) {
         battle.reachableTiles = [];
         battle.targetTiles = [];
+        battle.previewMovePath = [];
       }
       return;
     }
@@ -63,6 +65,7 @@ export function startSundialGame(canvas) {
     if (!unit || unit.team !== 'hero') {
       battle.reachableTiles = [];
       battle.targetTiles = [];
+      battle.previewMovePath = [];
       return;
     }
     battle.reachableTiles = getReachableMoveTiles(battle, unit);
@@ -135,20 +138,17 @@ export function startSundialGame(canvas) {
       campaign.screen = 'campaign';
       syncUI();
     },
-    onDeployIsland: () => {
-      startIslandBattle(campaign.currentIslandIdx);
-    },
+    onDeployIsland: () => startIslandBattle(campaign.currentIslandIdx),
     onOpenArmory: () => {
       campaign.screen = 'armory';
       syncUI();
     },
-    onDeployNext: () => {
-      startIslandBattle(campaign.currentIslandIdx);
-    },
+    onDeployNext: () => startIslandBattle(campaign.currentIslandIdx),
     onSelectHero: (heroId) => {
       if (!battle || battle.outcome) return;
       battle.selectedUnitId = heroId;
       battle.selectedAbilityIdx = 0;
+      battle.previewMovePath = [];
       refreshSelectionOverlays();
       audio.playSelect();
       syncUI();
@@ -181,21 +181,22 @@ export function startSundialGame(canvas) {
         campaign.lastOutcomeStats,
         campaign.totalShards,
         campaign.purchasedIds,
-        campaign.currentIslandIdx
+        campaign.currentIslandIdx,
+        computeUpgradeModifiers()
       );
     }
   }
 
   function handleCanvasPoint(clientX, clientY, isClick) {
+    const rect = canvas.getBoundingClientRect();
+    const px = ((clientX - rect.left) / rect.width) * canvas.width;
+    const py = ((clientY - rect.top) / rect.height) * canvas.height;
+
     if (campaign.screen === 'campaign') {
       if (!isClick) return;
-      const rect = canvas.getBoundingClientRect();
-      const px = ((clientX - rect.left) / rect.width) * canvas.width;
-      const py = ((clientY - rect.top) / rect.height) * canvas.height;
-      ISLAND_CAMPAIGN.forEach((isl, idx) => {
-        const ix = isl.mapPos.x * canvas.width;
-        const iy = isl.mapPos.y * canvas.height;
-        if (Math.hypot(px - ix, py - iy) < 55) {
+      const pts = renderer.getMapNodePoints();
+      pts.forEach((pt, idx) => {
+        if (Math.hypot(px - pt.x, py - pt.y) < 62) {
           campaign.currentIslandIdx = idx;
           audio.playSelect();
           syncUI();
@@ -205,21 +206,22 @@ export function startSundialGame(canvas) {
     }
 
     if (campaign.screen !== 'battle' || !battle || battle.outcome) return;
-    const rect = canvas.getBoundingClientRect();
-    const px = ((clientX - rect.left) / rect.width) * canvas.width;
-    const py = ((clientY - rect.top) / rect.height) * canvas.height;
     const hit = renderer.screenToGrid(px, py, battle.grid);
+    const selected = battle.units.find((u) => u.id === battle.selectedUnitId && u.alive);
 
     if (!isClick) {
       battle.hoveredTile = hit;
+      if (selected && hit && battle.reachableTiles.some((t) => t.x === hit.x && t.y === hit.y)) {
+        battle.previewMovePath = computeMovePath(battle, selected, hit.x, hit.y);
+      } else {
+        battle.previewMovePath = [];
+      }
+      syncUI();
       return;
     }
     if (!hit) return;
 
-    const selected = battle.units.find((u) => u.id === battle.selectedUnitId && u.alive);
     const clickedUnit = getUnitAt(battle, hit.x, hit.y);
-
-    // Clicking a targetable enemy/tile triggers the active ability
     const isTarget = battle.targetTiles.some((t) => t.x === hit.x && t.y === hit.y);
     if (selected && isTarget) {
       const prevKos = battle.stats.waterKos;
@@ -229,6 +231,7 @@ export function startSundialGame(canvas) {
         if (battle.stats.waterKos > prevKos) audio.playSplash();
         else if (ab && ab.id === 'beam') audio.playBeam();
         else audio.playHit();
+        battle.previewMovePath = [];
         refreshSelectionOverlays();
         syncUI();
         if (battle.outcome === 'victory') {
@@ -241,20 +244,20 @@ export function startSundialGame(canvas) {
       }
     }
 
-    // Clicking another hero selects them
     if (clickedUnit && clickedUnit.team === 'hero') {
       battle.selectedUnitId = clickedUnit.id;
       battle.selectedAbilityIdx = 0;
+      battle.previewMovePath = [];
       refreshSelectionOverlays();
       audio.playSelect();
       syncUI();
       return;
     }
 
-    // Clicking a cyan reachable tile moves the selected hero
     const isMove = battle.reachableTiles.some((t) => t.x === hit.x && t.y === hit.y);
     if (selected && isMove) {
       moveUnit(battle, selected, hit.x, hit.y);
+      battle.previewMovePath = [];
       refreshSelectionOverlays();
       audio.playMove();
       syncUI();
@@ -284,13 +287,13 @@ export function startSundialGame(canvas) {
         const curIdx = heroes.findIndex((h) => h.id === battle.selectedUnitId);
         battle.selectedUnitId = heroes[(curIdx + 1) % heroes.length].id;
         battle.selectedAbilityIdx = 0;
+        battle.previewMovePath = [];
         refreshSelectionOverlays();
         syncUI();
       }
     }
   });
 
-  // Deterministic ?shot= scenes for crisp automated showcase & Playwright verification
   function applyShotScene(mode) {
     if (mode === 'campaign') {
       campaign.completedIds = [0, 1];
@@ -318,43 +321,49 @@ export function startSundialGame(canvas) {
     }
 
     if (mode === 'combo') {
-      startIslandBattle(0);
+      // Shot 2 on Island 3 (Sunken Amphitheater), Turn 3 Dusk Shadow:
+      // Prism Refraction + Brazier 3x3 Oil Blast + Flooded Bay Water KO + Glancing Miss explanation!
+      startIslandBattle(2);
       battle.turnNumber = 3;
       battle.phase = PHASE_DUSK;
       const lancer = battle.units.find((u) => u.archetype === 'lancer');
       const warden = battle.units.find((u) => u.archetype === 'warden');
       const arcanist = battle.units.find((u) => u.archetype === 'arcanist');
-      const ram = battle.units.find((u) => u.archetype === 'ram');
+      const rams = battle.units.filter((u) => u.archetype === 'ram');
       const mortar = battle.units.find((u) => u.archetype === 'mortar');
       const harrier = battle.units.find((u) => u.archetype === 'harrier');
-      if (lancer) { lancer.x = 4; lancer.y = 4; lancer.moved = true; }
-      if (warden) { warden.x = 1; warden.y = 2; warden.shield = 4; }
-      if (arcanist) { arcanist.x = 1; arcanist.y = 3; arcanist.moved = true; arcanist.acted = true; }
-      if (ram) { ram.x = 3; ram.y = 0; ram.hp = 3; }
-      if (mortar) { mortar.x = 2; mortar.y = 5; mortar.hp = 6; }
+
+      if (arcanist) { arcanist.x = 4; arcanist.y = 0; arcanist.moved = true; arcanist.acted = true; }
+      if (warden) { warden.x = 2; warden.y = 4; warden.shield = 4; }
+      if (lancer) { lancer.x = 6; lancer.y = 3; lancer.moved = true; }
+      if (rams[0]) { rams[0].x = 3; rams[0].y = 1; rams[0].hp = 3; }
+      if (rams[1]) { rams[1].x = 6; rams[1].y = 1; rams[1].hp = 4; }
+      if (mortar) { mortar.x = 1; mortar.y = 4; mortar.hp = 7; }
       if (harrier) { harrier.alive = false; }
 
-      // Mark Brazier at (5,1) as just detonated
-      const brazierTile = battle.grid.tiles[1][5];
+      const brazierTile = battle.grid.tiles[3][5];
       if (brazierTile) { brazierTile.feature = 'scorched'; brazierTile.walkable = true; }
 
       planAllEnemyTelegraphs(battle, false);
       battle.selectedUnitId = arcanist.id;
-      battle.effects.push({ kind: 'beam', fromX: 1, fromY: 3, toX: 3, toY: 3, age: 0.08, duration: 1.0 });
-      battle.effects.push({ kind: 'beam', fromX: 3, fromY: 3, toX: 3, toY: 0, age: 0.08, duration: 1.0 });
-      battle.effects.push({ kind: 'brazier', fromX: 5, fromY: 1, toX: 5, toY: 1, age: 0.12, duration: 1.0 });
-      battle.effects.push({ kind: 'splash', fromX: 7, fromY: 3, toX: 7, toY: 3, age: 0.15, duration: 1.0 });
-      addFloatingText(battle, 3, 0, 'PRISM REFRACT + WALL CRASH!', '#ffd166');
-      addFloatingText(battle, 6, 2, 'OIL BLAST +4!', '#ff8c42');
-      addFloatingText(battle, 1, 6, 'GLANCING MISS - SHADOW COVER', '#bde0fe');
-      addFloatingText(battle, 7, 3, 'WATER KO!', '#48cae4');
+      battle.effects.push({ kind: 'beam', fromX: 4, fromY: 0, toX: 4, toY: 1, age: 0.08, duration: 1.0 });
+      battle.effects.push({ kind: 'beam', fromX: 4, fromY: 1, toX: 3, toY: 1, age: 0.08, duration: 1.0 });
+      battle.effects.push({ kind: 'beam', fromX: 4, fromY: 1, toX: 6, toY: 1, age: 0.08, duration: 1.0 });
+      battle.effects.push({ kind: 'brazier', fromX: 5, fromY: 3, toX: 5, toY: 3, age: 0.12, duration: 1.0 });
+      battle.effects.push({ kind: 'splash', fromX: 4, fromY: 3, toX: 4, toY: 3, age: 0.15, duration: 1.0 });
+
+      addFloatingText(battle, 3, 1, 'PRISM REFRACT + WALL CRASH +3!', '#ffd166');
+      addFloatingText(battle, 5, 3, 'OIL BLAST +4!', '#ff8c42');
+      addFloatingText(battle, 0, 4, 'GLANCING MISS · DUSK (+15%) + COVER (-25%)', '#bde0fe');
+      addFloatingText(battle, 3, 3, 'WATER KO!', '#48cae4');
       battle.combatLog.unshift('Lyra refracted Solar Beam off Crystal Prism -> OIL BLAST +4 & WATER KO!');
       refreshSelectionOverlays();
       syncUI();
       return;
     }
 
-    // Default cover shot (?shot=cover): Terraces of Delos mid-battle with cliff-edge WATER KO preview!
+    // Shot 1 (?shot=cover): Island 1 (Terraces of Delos), Sunlit Zenith:
+    // Kallisto moved along dotted path to High Ground (5,2) aiming Piercing Thrust at Harrier (6,2) -> WATER KO!
     startIslandBattle(0);
     const lancer = battle.units.find((u) => u.archetype === 'lancer');
     const warden = battle.units.find((u) => u.archetype === 'warden');
@@ -363,19 +372,24 @@ export function startSundialGame(canvas) {
     const mortar = battle.units.find((u) => u.archetype === 'mortar');
     const harrier = battle.units.find((u) => u.archetype === 'harrier');
 
-    if (lancer) { lancer.x = 5; lancer.y = 3; }
+    if (lancer) { lancer.x = 5; lancer.y = 2; }
     if (warden) { warden.x = 2; warden.y = 4; warden.shield = 2; }
     if (arcanist) { arcanist.x = 2; arcanist.y = 1; }
-    if (ram) { ram.x = 4; ram.y = 1; ram.hp = 7; }
+    if (ram) { ram.x = 3; ram.y = 1; ram.hp = 7; }
     if (mortar) { mortar.x = 4; mortar.y = 5; mortar.hp = 8; }
-    if (harrier) { harrier.x = 6; harrier.y = 3; harrier.hp = 5; }
+    if (harrier) { harrier.x = 6; harrier.y = 2; harrier.hp = 5; }
 
     planAllEnemyTelegraphs(battle, false);
     battle.selectedUnitId = lancer.id;
     battle.selectedAbilityIdx = 0;
     refreshSelectionOverlays();
-    battle.hoveredTile = { x: 6, y: 3 };
-    battle.combatLog.unshift('Kallisto aims Piercing Thrust at Gale Harrier on the eastern cliff!');
+    battle.previewMovePath = [
+      { x: 3, y: 2 },
+      { x: 4, y: 2 },
+      { x: 5, y: 2 },
+    ];
+    battle.hoveredTile = { x: 6, y: 2 };
+    battle.combatLog.unshift('Kallisto flanks to High Ground and aims Piercing Thrust at Gale Harrier!');
     syncUI();
   }
 
