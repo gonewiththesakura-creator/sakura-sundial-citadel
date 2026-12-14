@@ -5,21 +5,23 @@
 //   'W' = Sculpted stone column / wall (blocks movement, +3 Wall Crash on push)
 //   'O' = Ancient Olive Tree (elevation 1 cover: +15% dodge & shadow mitigation)
 //   'B' = Golden Sundial Beacon (elevation 1/2 sacred tile: +1 Solar Charge)
+//   'Z' = Olive-Oil Brazier (hit or push into to detonate 3x3 +4 FIRE blast)
+//   'P' = Solar Crystal Prism (refracts Solar Lens Beam orthogonally)
 
 export const ISLAND_CAMPAIGN = [
   {
     id: 0,
     name: 'Terraces of Delos',
     subtitle: 'Sunlit Harbor Steps',
-    lore: 'An elevated marble headland overlooking turquoise coves. Push raiders over the eastern cliff.',
+    lore: 'An elevated marble headland overlooking turquoise coves. Detonate braziers and push raiders off the cliff.',
     rewardShards: 3,
     mapPos: { x: 0.16, y: 0.62 },
     rows: [
       '~~0111~~',
-      '~012210~',
-      '011W211~',
-      '01211O1~',
-      '011B110~',
+      '~0122Z0~',
+      '01W1221~',
+      '012P111~',
+      '011B1O0~',
       '~01W210~',
       '~00110~~',
       '~~~~~~~~',
@@ -30,8 +32,8 @@ export const ISLAND_CAMPAIGN = [
       { tplId: 'arcanist', x: 1, y: 2 },
     ],
     enemies: [
-      { key: 'ram', x: 5, y: 2 },
-      { key: 'mortar', x: 5, y: 4 },
+      { key: 'ram', x: 5, y: 1 },
+      { key: 'mortar', x: 4, y: 5 },
       { key: 'harrier', x: 6, y: 3 },
     ],
   },
@@ -44,11 +46,11 @@ export const ISLAND_CAMPAIGN = [
     mapPos: { x: 0.34, y: 0.36 },
     rows: [
       '~011~11~',
-      '012O~120',
-      '01W111W0',
+      '012O~Z20',
+      '01W1P1W0',
       '0111B110',
       '~0111O1~',
-      '~021~120',
+      '~02Z~120',
       '~~00~01~',
       '~~~~~~~~',
     ],
@@ -73,9 +75,9 @@ export const ISLAND_CAMPAIGN = [
     mapPos: { x: 0.53, y: 0.66 },
     rows: [
       '~122221~',
-      '12W11W21',
+      '12W1PW21',
       '110~~011',
-      '01B~~110',
+      '01B~~Z10',
       '01100O10',
       '~01W110~',
       '~~0110~~',
@@ -103,8 +105,8 @@ export const ISLAND_CAMPAIGN = [
     rows: [
       '~~1111~~',
       '~12W1B1~',
-      '011~~120',
-      '01O11110',
+      '011~~Z20',
+      '01O1P110',
       '011~~1W0',
       '~121121~',
       '~~0110~~',
@@ -132,8 +134,8 @@ export const ISLAND_CAMPAIGN = [
     rows: [
       '~012210~',
       '012WB210',
-      '01O11O10',
-      '12111121',
+      '01O1Z1O0',
+      '121P1121',
       '11W22W11',
       '011B1110',
       '~011110~',
@@ -171,6 +173,10 @@ export function buildGridFromIsland(island) {
         row.push({ x, y, type: 'terrace', elev: 1, feature: 'olive', walkable: true });
       } else if (ch === 'B') {
         row.push({ x, y, type: 'terrace', elev: 1, feature: 'beacon', walkable: true });
+      } else if (ch === 'Z') {
+        row.push({ x, y, type: 'terrace', elev: 1, feature: 'brazier', walkable: false });
+      } else if (ch === 'P') {
+        row.push({ x, y, type: 'citadel', elev: 2, feature: 'prism', walkable: false });
       } else {
         const elev = Number(ch) || 0;
         row.push({

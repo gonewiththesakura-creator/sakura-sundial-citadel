@@ -12,6 +12,7 @@ export function createUI(callbacks) {
     armoryPanel: document.getElementById('armory-panel'),
     turnBadge: document.getElementById('turn-badge'),
     islandBadge: document.getElementById('island-badge'),
+    objectiveBadge: document.getElementById('objective-badge'),
     sundialNeedle: document.getElementById('sundial-needle'),
     phaseLabel: document.getElementById('phase-label'),
     phaseBonus: document.getElementById('phase-bonus'),
@@ -51,8 +52,14 @@ export function createUI(callbacks) {
 
   function renderBattleHud(state, totalShards, muted) {
     const isSunlit = state.phase === PHASE_SUNLIT;
+    const totalEnemies = state.stats.initialEnemies || state.units.filter((u) => u.team === 'enemy').length;
+    const aliveEnemies = state.units.filter((u) => u.alive && u.team === 'enemy').length;
+    const defeatedEnemies = Math.max(0, totalEnemies - aliveEnemies);
     el.turnBadge.textContent = `TURN ${state.turnNumber}`;
     el.islandBadge.textContent = `${state.islandName}`;
+    if (el.objectiveBadge) {
+      el.objectiveBadge.textContent = `DEFEAT FOES ${defeatedEnemies}/${totalEnemies}`;
+    }
     el.phaseLabel.textContent = isSunlit ? 'SUNLIT ZENITH' : 'DUSK SHADOW';
     el.phaseLabel.className = isSunlit ? 'phase-tag sunlit' : 'phase-tag dusk';
     el.phaseBonus.textContent = isSunlit ? '+1 Solar DMG · +1 Charge' : '-1 Incoming DMG · +15% Dodge';

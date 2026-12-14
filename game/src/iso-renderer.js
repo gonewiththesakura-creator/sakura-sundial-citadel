@@ -129,7 +129,7 @@ export function createIsoRenderer(canvas) {
     const cy = gridToScreen(tile.x, tile.y, Math.max(0, tile.elev)).y;
 
     if (tile.type === 'water') {
-      // Subtle shallow turquoise shimmer around island shores
+      // Breaking whitewater foam & turquoise shallows around cliff shores
       const hasLandNeighbor = [
         [1, 0],
         [-1, 0],
@@ -141,11 +141,15 @@ export function createIsoRenderer(canvas) {
       });
       if (hasLandNeighbor) {
         ctx.save();
-        drawDiamond(cx, cy + 18, TILE_W * 0.96, TILE_H * 0.96);
-        ctx.fillStyle = isDusk ? 'rgba(42, 175, 190, 0.24)' : 'rgba(92, 234, 232, 0.32)';
+        drawDiamond(cx, cy + 18, TILE_W * 0.98, TILE_H * 0.98);
+        ctx.fillStyle = isDusk ? 'rgba(42, 175, 190, 0.28)' : 'rgba(92, 234, 232, 0.36)';
         ctx.fill();
-        ctx.strokeStyle = `rgba(235, 255, 255, ${0.22 + 0.12 * Math.sin(time * 2.5 + tile.x + tile.y)})`;
-        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = `rgba(242, 255, 255, ${0.32 + 0.14 * Math.sin(time * 2.5 + tile.x + tile.y)})`;
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+        drawDiamond(cx, cy + 18, TILE_W * 0.72, TILE_H * 0.72);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.26)';
+        ctx.lineWidth = 1.2;
         ctx.stroke();
         ctx.restore();
       }
@@ -177,13 +181,13 @@ export function createIsoRenderer(canvas) {
     ctx.fillStyle = pal.right;
     ctx.fill();
 
-    // Stone strata accent line on cliff face
-    ctx.strokeStyle = 'rgba(55, 28, 16, 0.18)';
-    ctx.lineWidth = 1;
+    // Stone strata accent line & terracotta cornice on cliff face
+    ctx.strokeStyle = 'rgba(55, 28, 16, 0.22)';
+    ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.moveTo(cx - hw, cy + 12);
-    ctx.lineTo(cx, cy + hh + 12);
-    ctx.lineTo(cx + hw, cy + 12);
+    ctx.moveTo(cx - hw, cy + 10);
+    ctx.lineTo(cx, cy + hh + 10);
+    ctx.lineTo(cx + hw, cy + 10);
     ctx.stroke();
 
     // Top diamond surface
@@ -191,29 +195,46 @@ export function createIsoRenderer(canvas) {
     ctx.fillStyle = pal.top;
     ctx.fill();
     ctx.strokeStyle = pal.rim;
-    ctx.lineWidth = 1.2;
+    ctx.lineWidth = 1.3;
     ctx.stroke();
 
-    // Inner stone inlay bevel
-    drawDiamond(cx, cy, TILE_W - 10, TILE_H - 5);
-    ctx.strokeStyle = 'rgba(115, 70, 40, 0.14)';
-    ctx.lineWidth = 1;
+    // Inner stone inlay bevel (bronze parapet accent on high ground elev 2)
+    drawDiamond(cx, cy, TILE_W - 12, TILE_H - 6);
+    ctx.strokeStyle = tile.elev === 2 ? 'rgba(196, 118, 52, 0.34)' : 'rgba(115, 70, 40, 0.16)';
+    ctx.lineWidth = tile.elev === 2 ? 1.5 : 1;
     ctx.stroke();
 
     // Special tile features
     if (tile.feature === 'beacon') {
-      drawDiamond(cx, cy, TILE_W * 0.56, TILE_H * 0.56);
-      ctx.fillStyle = 'rgba(255, 214, 90, 0.35)';
+      drawDiamond(cx, cy, TILE_W * 0.62, TILE_H * 0.62);
+      ctx.fillStyle = 'rgba(255, 214, 90, 0.36)';
       ctx.fill();
       ctx.strokeStyle = '#ffd166';
       ctx.lineWidth = 2;
       ctx.stroke();
-      // Bronze sundial ring
       ctx.beginPath();
-      ctx.ellipse(cx, cy, 11, 6, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx, cy, 14, 7.5, 0, 0, Math.PI * 2);
       ctx.strokeStyle = '#c97b1e';
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2.2;
       ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(cx - 10, cy);
+      ctx.lineTo(cx + 10, cy);
+      ctx.moveTo(cx, cy - 5);
+      ctx.lineTo(cx, cy + 5);
+      ctx.strokeStyle = '#ffe58f';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    } else if (tile.feature === 'scorched') {
+      ctx.save();
+      ctx.fillStyle = 'rgba(42, 22, 14, 0.45)';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, 20, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 130, 50, 0.5)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.restore();
     }
   }
 
@@ -234,13 +255,21 @@ export function createIsoRenderer(canvas) {
       ctx.fillStyle = isDusk ? '#b8a184' : '#ded0b6';
       ctx.fillRect(cx - 13, cy - 8, 26, 10);
 
-      // Fluted shaft
+      // Fluted shaft with carved vertical grooves
       const grad = ctx.createLinearGradient(cx - 10, cy, cx + 10, cy);
       grad.addColorStop(0, isDusk ? '#d6c4ab' : '#faf2e1');
       grad.addColorStop(0.6, isDusk ? '#b49c7e' : '#dfcfb2');
       grad.addColorStop(1, isDusk ? '#856e54' : '#b89f7d');
       ctx.fillStyle = grad;
       ctx.fillRect(cx - 10, cy - 42, 20, 34);
+      ctx.strokeStyle = 'rgba(92, 62, 34, 0.25)';
+      ctx.lineWidth = 1;
+      for (const fx of [-5, 0, 5]) {
+        ctx.beginPath();
+        ctx.moveTo(cx + fx, cy - 40);
+        ctx.lineTo(cx + fx, cy - 10);
+        ctx.stroke();
+      }
 
       // Column capital
       ctx.fillStyle = isDusk ? '#c8b295' : '#f2e5ce';
@@ -248,6 +277,94 @@ export function createIsoRenderer(canvas) {
       ctx.strokeStyle = 'rgba(80, 52, 28, 0.35)';
       ctx.lineWidth = 1;
       ctx.strokeRect(cx - 14, cy - 48, 28, 7);
+      ctx.restore();
+    } else if (tile.feature === 'brazier') {
+      // Aegean Olive-Oil Brazier (hit or push into for 3x3 +4 FIRE blast)
+      ctx.save();
+      ctx.fillStyle = 'rgba(20, 24, 30, 0.3)';
+      ctx.beginPath();
+      ctx.ellipse(cx + 5, cy + 2, 16, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Bronze tripod legs & bowl
+      ctx.strokeStyle = '#6c4121';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(cx - 10, cy);
+      ctx.lineTo(cx - 5, cy - 14);
+      ctx.moveTo(cx + 10, cy);
+      ctx.lineTo(cx + 5, cy - 14);
+      ctx.stroke();
+      ctx.fillStyle = '#9c5b28';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy - 15, 13, 6.5, 0, 0, Math.PI);
+      ctx.fill();
+      ctx.fillStyle = '#d48b3b';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy - 15, 13, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Dancing olive-oil flame & glow
+      const flicker = Math.sin(time * 9 + tile.x) * 2;
+      ctx.fillStyle = 'rgba(255, 145, 40, 0.28)';
+      ctx.beginPath();
+      ctx.arc(cx, cy - 22, 16, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ff6b2b';
+      ctx.beginPath();
+      ctx.moveTo(cx - 8, cy - 16);
+      ctx.quadraticCurveTo(cx - 5, cy - 34 + flicker, cx, cy - 38 + flicker);
+      ctx.quadraticCurveTo(cx + 6, cy - 32 + flicker, cx + 8, cy - 16);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#ffe066';
+      ctx.beginPath();
+      ctx.moveTo(cx - 4, cy - 16);
+      ctx.quadraticCurveTo(cx, cy - 29 + flicker, cx + 4, cy - 16);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    } else if (tile.feature === 'prism') {
+      // Solar Crystal Prism (refracts Solar Lens Beam orthogonally)
+      ctx.save();
+      ctx.fillStyle = 'rgba(18, 36, 48, 0.28)';
+      ctx.beginPath();
+      ctx.ellipse(cx + 6, cy + 2, 16, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Carved limestone plinth
+      ctx.fillStyle = '#e5d4b7';
+      ctx.fillRect(cx - 12, cy - 9, 24, 9);
+      ctx.strokeStyle = '#b0895a';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(cx - 12, cy - 9, 24, 9);
+
+      // Translucent faceted solar crystal
+      const glow = 0.28 + 0.1 * Math.sin(time * 3.5);
+      ctx.fillStyle = `rgba(114, 239, 221, ${glow})`;
+      ctx.beginPath();
+      ctx.arc(cx, cy - 28, 18, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#72efdd';
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - 50);
+      ctx.lineTo(cx + 11, cy - 26);
+      ctx.lineTo(cx, cy - 10);
+      ctx.lineTo(cx - 11, cy - 26);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255, 250, 205, 0.72)';
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - 50);
+      ctx.lineTo(cx + 5, cy - 26);
+      ctx.lineTo(cx, cy - 10);
+      ctx.lineTo(cx - 2, cy - 26);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#ffe066';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
       ctx.restore();
     } else if (tile.feature === 'olive') {
       // Mediterranean Olive Tree (grants +15% cover dodge)
@@ -315,81 +432,106 @@ export function createIsoRenderer(canvas) {
 
     if (unit.archetype === 'lancer') {
       // Flowing cloak
-      ctx.fillStyle = '#1b8a99';
+      ctx.fillStyle = '#157685';
       ctx.beginPath();
       ctx.moveTo(cx - 4, cy - 28);
-      ctx.lineTo(cx - 17, cy - 6);
-      ctx.lineTo(cx - 3, cy - 8);
+      ctx.lineTo(cx - 19, cy - 5);
+      ctx.lineTo(cx - 3, cy - 7);
       ctx.closePath();
       ctx.fill();
-      // Armored torso
+      // Armored torso + bronze shoulder pauldron & belt
       ctx.fillStyle = bodyCol;
       ctx.beginPath();
-      ctx.roundRect(cx - 9, cy - 30, 18, 22, 5);
-      ctx.fill();
-      // Crested Aegean helm
-      ctx.fillStyle = '#f8f0dc';
-      ctx.beginPath();
-      ctx.arc(cx, cy - 36, 8, 0, Math.PI * 2);
+      ctx.roundRect(cx - 9, cy - 31, 18, 23, 5);
       ctx.fill();
       ctx.fillStyle = trimCol;
+      ctx.fillRect(cx - 9, cy - 17, 18, 3);
       ctx.beginPath();
-      ctx.moveTo(cx - 6, cy - 42);
-      ctx.quadraticCurveTo(cx, cy - 52, cx + 8, cy - 40);
+      ctx.arc(cx - 8, cy - 28, 5, 0, Math.PI * 2);
+      ctx.fill();
+      // Corinthian crested Aegean helm
+      ctx.fillStyle = '#f8f0dc';
+      ctx.beginPath();
+      ctx.arc(cx, cy - 37, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#d98c2b';
+      ctx.fillRect(cx - 3, cy - 38, 6, 3);
+      ctx.fillStyle = trimCol;
+      ctx.beginPath();
+      ctx.moveTo(cx - 7, cy - 43);
+      ctx.quadraticCurveTo(cx, cy - 55, cx + 10, cy - 40);
       ctx.closePath();
       ctx.fill();
       // Long diagonal bronze spear
       ctx.strokeStyle = '#7c4d25';
       ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.moveTo(cx - 12, cy - 4);
+      ctx.moveTo(cx - 13, cy - 3);
       ctx.lineTo(cx + 22, cy - 46);
       ctx.stroke();
       ctx.fillStyle = '#ffe082';
       ctx.beginPath();
       ctx.moveTo(cx + 22, cy - 46);
-      ctx.lineTo(cx + 28, cy - 54);
-      ctx.lineTo(cx + 18, cy - 49);
+      ctx.lineTo(cx + 29, cy - 55);
+      ctx.lineTo(cx + 18, cy - 50);
       ctx.closePath();
       ctx.fill();
     } else if (unit.archetype === 'warden') {
-      // Broad armored hoplite
+      // Broad armored hoplite + bronze greaves
+      ctx.fillStyle = '#8b4a2b';
+      ctx.fillRect(cx - 9, cy - 9, 6, 9);
+      ctx.fillRect(cx + 3, cy - 9, 6, 9);
       ctx.fillStyle = bodyCol;
       ctx.beginPath();
-      ctx.roundRect(cx - 13, cy - 32, 26, 25, 6);
+      ctx.roundRect(cx - 13, cy - 33, 26, 25, 6);
       ctx.fill();
+      ctx.strokeStyle = trimCol;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
       // Horned crest helmet
       ctx.fillStyle = '#eadbc0';
       ctx.beginPath();
-      ctx.arc(cx, cy - 38, 9, 0, Math.PI * 2);
+      ctx.arc(cx, cy - 39, 9, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = trimCol;
-      ctx.fillRect(cx - 10, cy - 45, 20, 4);
-      // Massive round Aegis shield
+      ctx.fillRect(cx - 11, cy - 46, 22, 4);
+      // Massive carved Aegis shield with sun emblem
       ctx.fillStyle = '#c85a32';
       ctx.beginPath();
-      ctx.arc(cx + 10, cy - 18, 12, 0, Math.PI * 2);
+      ctx.arc(cx + 11, cy - 18, 13, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = '#ffd166';
       ctx.lineWidth = 2.5;
       ctx.stroke();
       ctx.fillStyle = '#ffd166';
       ctx.beginPath();
-      ctx.arc(cx + 10, cy - 18, 3.5, 0, Math.PI * 2);
+      ctx.arc(cx + 11, cy - 18, 4, 0, Math.PI * 2);
       ctx.fill();
     } else if (unit.archetype === 'arcanist') {
       // Golden astrolabe sun-halo behind Arcanist
-      ctx.strokeStyle = 'rgba(255, 224, 102, 0.85)';
-      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = 'rgba(255, 224, 102, 0.9)';
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
-      ctx.arc(cx, cy - 34, 15, 0, Math.PI * 2);
+      ctx.arc(cx, cy - 35, 16, 0, Math.PI * 2);
       ctx.stroke();
-      // Levitating sunlit robes
+      ctx.strokeStyle = 'rgba(114, 239, 221, 0.65)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy - 35, 20, 7, 0.45, 0, Math.PI * 2);
+      ctx.stroke();
+      // Levitating sunlit robes + gold stole
       ctx.fillStyle = bodyCol;
       ctx.beginPath();
       ctx.moveTo(cx, cy - 34);
-      ctx.lineTo(cx + 12, cy - 6);
-      ctx.lineTo(cx - 12, cy - 6);
+      ctx.lineTo(cx + 13, cy - 5);
+      ctx.lineTo(cx - 13, cy - 5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#fff3b0';
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - 31);
+      ctx.lineTo(cx + 4, cy - 6);
+      ctx.lineTo(cx - 4, cy - 6);
       ctx.closePath();
       ctx.fill();
       // Head & hood
@@ -401,84 +543,102 @@ export function createIsoRenderer(canvas) {
       ctx.strokeStyle = '#8b5e34';
       ctx.lineWidth = 2.5;
       ctx.beginPath();
-      ctx.moveTo(cx - 13, cy - 4);
-      ctx.lineTo(cx - 13, cy - 44);
+      ctx.moveTo(cx - 14, cy - 4);
+      ctx.lineTo(cx - 14, cy - 44);
       ctx.stroke();
       ctx.fillStyle = trimCol;
       ctx.beginPath();
-      ctx.moveTo(cx - 13, cy - 52);
+      ctx.moveTo(cx - 14, cy - 53);
       ctx.lineTo(cx - 8, cy - 45);
-      ctx.lineTo(cx - 13, cy - 38);
-      ctx.lineTo(cx - 18, cy - 45);
+      ctx.lineTo(cx - 14, cy - 37);
+      ctx.lineTo(cx - 20, cy - 45);
       ctx.closePath();
       ctx.fill();
     } else if (unit.archetype === 'ram') {
-      // Heavy Obsidian Ram construct
+      // Heavy Obsidian Ram construct with bronze plating & pistons
+      ctx.fillStyle = '#3a222d';
+      ctx.fillRect(cx - 12, cy - 8, 6, 8);
+      ctx.fillRect(cx + 6, cy - 8, 6, 8);
       ctx.fillStyle = bodyCol;
       ctx.beginPath();
-      ctx.roundRect(cx - 15, cy - 26, 30, 20, 6);
+      ctx.roundRect(cx - 16, cy - 28, 32, 22, 6);
       ctx.fill();
-      ctx.strokeStyle = '#2d141e';
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = '#ffd166';
+      ctx.lineWidth = 1.4;
       ctx.stroke();
       // Curved bronze horns
       ctx.strokeStyle = trimCol;
-      ctx.lineWidth = 4;
+      ctx.lineWidth = 4.2;
       ctx.beginPath();
-      ctx.arc(cx - 11, cy - 28, 8, Math.PI * 0.6, Math.PI * 1.7);
+      ctx.arc(cx - 12, cy - 29, 8.5, Math.PI * 0.6, Math.PI * 1.7);
       ctx.stroke();
       ctx.beginPath();
-      ctx.arc(cx + 11, cy - 28, 8, -Math.PI * 0.7, Math.PI * 0.4);
+      ctx.arc(cx + 12, cy - 29, 8.5, -Math.PI * 0.7, Math.PI * 0.4);
       ctx.stroke();
-      // Glowing ember visor
+      // Glowing ember furnace core
       ctx.fillStyle = '#ffdf6b';
-      ctx.fillRect(cx - 7, cy - 20, 14, 4);
+      ctx.fillRect(cx - 7, cy - 21, 14, 4.5);
     } else if (unit.archetype === 'mortar') {
-      // Squat tripod bronze turret + angled dorsal mortar barrel
+      // Squat tripod bronze turret + angled dorsal mortar barrel + furnace core
       ctx.strokeStyle = '#2e2438';
-      ctx.lineWidth = 3.5;
+      ctx.lineWidth = 3.8;
       ctx.beginPath();
-      ctx.moveTo(cx - 12, cy - 2);
+      ctx.moveTo(cx - 13, cy - 2);
       ctx.lineTo(cx, cy - 16);
-      ctx.lineTo(cx + 12, cy - 2);
+      ctx.lineTo(cx + 13, cy - 2);
       ctx.stroke();
       ctx.fillStyle = bodyCol;
       ctx.beginPath();
-      ctx.arc(cx, cy - 19, 13, 0, Math.PI * 2);
+      ctx.arc(cx, cy - 19, 13.5, 0, Math.PI * 2);
       ctx.fill();
+      ctx.strokeStyle = '#b997d6';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
       // Mortar barrel
       ctx.fillStyle = '#34293d';
       ctx.save();
       ctx.translate(cx, cy - 25);
       ctx.rotate(-0.55);
-      ctx.fillRect(-5, -18, 10, 18);
+      ctx.fillRect(-5, -19, 10, 19);
       ctx.fillStyle = trimCol;
-      ctx.fillRect(-6, -20, 12, 4);
+      ctx.fillRect(-6, -21, 12, 4);
       ctx.restore();
       // Furnace eye
       ctx.fillStyle = '#ff6b4a';
       ctx.beginPath();
-      ctx.arc(cx, cy - 18, 4.5, 0, Math.PI * 2);
+      ctx.arc(cx, cy - 18, 4.8, 0, Math.PI * 2);
       ctx.fill();
     } else {
-      // Gale Harrier flying clockwork hawk
+      // Gale Harrier flying clockwork hawk with twin bronze pinions
       ctx.fillStyle = bodyCol;
       ctx.beginPath();
-      ctx.moveTo(cx, cy - 36);
-      ctx.lineTo(cx + 22, cy - 26);
-      ctx.lineTo(cx + 7, cy - 16);
-      ctx.lineTo(cx, cy - 8);
-      ctx.lineTo(cx - 7, cy - 16);
-      ctx.lineTo(cx - 22, cy - 26);
+      ctx.moveTo(cx, cy - 37);
+      ctx.lineTo(cx + 24, cy - 26);
+      ctx.lineTo(cx + 8, cy - 16);
+      ctx.lineTo(cx, cy - 7);
+      ctx.lineTo(cx - 8, cy - 16);
+      ctx.lineTo(cx - 24, cy - 26);
       ctx.closePath();
       ctx.fill();
       ctx.strokeStyle = trimCol;
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2.2;
       ctx.stroke();
       ctx.fillStyle = '#ffe066';
       ctx.beginPath();
-      ctx.arc(cx, cy - 23, 3.5, 0, Math.PI * 2);
+      ctx.arc(cx, cy - 23, 4, 0, Math.PI * 2);
       ctx.fill();
+    }
+
+    // High-ground badge for elevation 2 advantage
+    if (tile && tile.elev === 2) {
+      ctx.fillStyle = 'rgba(255, 209, 102, 0.92)';
+      ctx.beginPath();
+      ctx.roundRect(cx - 18, cy + 5, 36, 12, 4);
+      ctx.fill();
+      ctx.fillStyle = '#132230';
+      ctx.font = 'bold 8px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('HIGH +2', cx, cy + 14);
     }
 
     // Compact high-contrast HP bar + Shield badge above unit
@@ -707,6 +867,14 @@ export function createIsoRenderer(canvas) {
           ctx.ellipse(p2.x, p2.y + 8, 12 + t * 38 + r * 10, 6 + t * 18 + r * 5, 0, 0, Math.PI * 2);
           ctx.stroke();
         }
+      } else if (fx.kind === 'brazier') {
+        ctx.fillStyle = 'rgba(255, 118, 38, 0.35)';
+        ctx.beginPath();
+        ctx.ellipse(p2.x, p2.y - 6, 48 + t * 28, 25 + t * 14, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#ffd166';
+        ctx.lineWidth = 3;
+        ctx.stroke();
       } else {
         ctx.strokeStyle = '#ffd166';
         ctx.lineWidth = 3;
@@ -769,7 +937,7 @@ export function createIsoRenderer(canvas) {
 
     // Draw props and living units in back-to-front painter's order
     for (const cell of order) {
-      if (cell.tile.feature === 'wall' || cell.tile.feature === 'olive') {
+      if (['wall', 'olive', 'brazier', 'prism'].includes(cell.tile.feature)) {
         drawFeatureProp(cell.tile, isDusk, time);
       }
       const unit = state.units.find((u) => u.alive && u.x === cell.x && u.y === cell.y);

@@ -328,20 +328,27 @@ export function startSundialGame(canvas) {
       const mortar = battle.units.find((u) => u.archetype === 'mortar');
       const harrier = battle.units.find((u) => u.archetype === 'harrier');
       if (lancer) { lancer.x = 4; lancer.y = 4; lancer.moved = true; }
-      if (warden) { warden.x = 1; warden.y = 3; warden.shield = 4; }
-      if (arcanist) { arcanist.x = 1; arcanist.y = 1; arcanist.moved = true; arcanist.acted = true; }
-      if (ram) { ram.x = 4; ram.y = 1; ram.hp = 3; }
+      if (warden) { warden.x = 1; warden.y = 2; warden.shield = 4; }
+      if (arcanist) { arcanist.x = 1; arcanist.y = 3; arcanist.moved = true; arcanist.acted = true; }
+      if (ram) { ram.x = 3; ram.y = 0; ram.hp = 3; }
       if (mortar) { mortar.x = 2; mortar.y = 5; mortar.hp = 6; }
       if (harrier) { harrier.alive = false; }
 
+      // Mark Brazier at (5,1) as just detonated
+      const brazierTile = battle.grid.tiles[1][5];
+      if (brazierTile) { brazierTile.feature = 'scorched'; brazierTile.walkable = true; }
+
       planAllEnemyTelegraphs(battle, false);
       battle.selectedUnitId = arcanist.id;
-      battle.effects.push({ kind: 'beam', fromX: 1, fromY: 1, toX: 4, toY: 1, age: 0.1, duration: 1.0 });
-      battle.effects.push({ kind: 'splash', fromX: 6, fromY: 3, toX: 6, toY: 3, age: 0.15, duration: 1.0 });
-      addFloatingText(battle, 4, 1, 'WALL CRASH +3!', '#ffd166');
-      addFloatingText(battle, 2, 5, 'GLANCING MISS - SHADOW COVER', '#bde0fe');
-      addFloatingText(battle, 6, 3, 'WATER KO!', '#48cae4');
-      battle.combatLog.unshift('Lyra struck Obsidian Ram with Solar Beam -> WALL CRASH +3!');
+      battle.effects.push({ kind: 'beam', fromX: 1, fromY: 3, toX: 3, toY: 3, age: 0.08, duration: 1.0 });
+      battle.effects.push({ kind: 'beam', fromX: 3, fromY: 3, toX: 3, toY: 0, age: 0.08, duration: 1.0 });
+      battle.effects.push({ kind: 'brazier', fromX: 5, fromY: 1, toX: 5, toY: 1, age: 0.12, duration: 1.0 });
+      battle.effects.push({ kind: 'splash', fromX: 7, fromY: 3, toX: 7, toY: 3, age: 0.15, duration: 1.0 });
+      addFloatingText(battle, 3, 0, 'PRISM REFRACT + WALL CRASH!', '#ffd166');
+      addFloatingText(battle, 6, 2, 'OIL BLAST +4!', '#ff8c42');
+      addFloatingText(battle, 1, 6, 'GLANCING MISS - SHADOW COVER', '#bde0fe');
+      addFloatingText(battle, 7, 3, 'WATER KO!', '#48cae4');
+      battle.combatLog.unshift('Lyra refracted Solar Beam off Crystal Prism -> OIL BLAST +4 & WATER KO!');
       refreshSelectionOverlays();
       syncUI();
       return;
@@ -359,7 +366,7 @@ export function startSundialGame(canvas) {
     if (lancer) { lancer.x = 5; lancer.y = 3; }
     if (warden) { warden.x = 2; warden.y = 4; warden.shield = 2; }
     if (arcanist) { arcanist.x = 2; arcanist.y = 1; }
-    if (ram) { ram.x = 3; ram.y = 1; ram.hp = 7; }
+    if (ram) { ram.x = 4; ram.y = 1; ram.hp = 7; }
     if (mortar) { mortar.x = 4; mortar.y = 5; mortar.hp = 8; }
     if (harrier) { harrier.x = 6; harrier.y = 3; harrier.hp = 5; }
 

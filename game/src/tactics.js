@@ -81,8 +81,10 @@ export function createBattleState(islandIndex, seed, upgrades = {}) {
       waterKos: 0,
       wallCrashes: 0,
       highGroundHits: 0,
+      brazierBlasts: 0,
       damageDealt: 0,
       misses: 0,
+      initialEnemies: units.filter((u) => u.team === 'enemy').length,
     },
   };
 }
@@ -162,7 +164,7 @@ export function getAbilityTargetTiles(state, unit, ability) {
         if (!tile) break;
         if (tile.feature === 'wall') break;
         tiles.push({ x: nx, y: ny });
-        if (getUnitAt(state, nx, ny)) break;
+        if (getUnitAt(state, nx, ny) || tile.feature === 'brazier' || tile.feature === 'prism') break;
       }
     }
     return tiles;
@@ -199,7 +201,16 @@ export function computeKnockbackOutcome(state, target, dirX, dirY, crashBonus = 
       label: 'WATER KO!',
     };
   }
-  if (nextTile.feature === 'wall') {
+  if (nextTile.feature === 'brazier') {
+    return {
+      kind: 'brazier_blast',
+      destX: nx,
+      destY: ny,
+      crashDmg: 4,
+      label: 'OIL BLAST +4!',
+    };
+  }
+  if (nextTile.feature === 'wall' || nextTile.feature === 'prism') {
     return {
       kind: 'wall_crash',
       destX: target.x,
@@ -286,7 +297,36 @@ export function previewAbility(state, attacker, ability, targetX, targetY) {
   }
 
   const targetUnit = getUnitAt(state, targetX, targetY);
-  if (!targetUnit) return null;
+  if (!targetUnit) {
+    if (targetTile.feature === 'brazier' && (ability.kind === 'melee_push' || ability.kind === 'line_push')) {
+      const blastUnits = state.units.filter(
+        (u) => u.alive && Math.max(Math.abs(u.x - targetX), Math.abs(u.y - targetY)) <= 1
+      );
+      return {
+        kind: 'brazier_hit',
+        targetX,
+        targetY,
+        hitChance: 100,
+        totalDmg: 4,
+        affected: blastUnits,
+        modifiers: ['3x3 OLIVE-OIL BLAST', `${blastUnits.length} IN RANGE`],
+        headline: 'IGNITE BRAZIER · +4 AOE!',
+      };
+    }
+    if (targetTile.feature === 'prism' && ability.kind === 'line_push') {
+      const bonus = phase === PHASE_SUNLIT ? (ability.solarBonus || 1) + sunlitExtra : 0;
+      return {
+        kind: 'prism_hit',
+        targetX,
+        targetY,
+        hitChance: 100,
+        totalDmg: ability.damage + bonus,
+        modifiers: ['ORTHOGONAL SPLIT', '2 SOLAR RAYS + PUSH'],
+        headline: `PRISM REFRACT · ${ability.damage + bonus} DMG`,
+      };
+    }
+    return null;
+  }
 
   if (ability.kind === 'swap_unit') {
     const isEnemy = targetUnit.team !== attacker.team;
@@ -448,10 +488,22 @@ export function executeAbility(state, attacker, abilityIdx, targetX, targetY) {
     attacker.y = oy;
     if (other.team !== attacker.team) {
       applyDamageToUnit(state, other, preview.totalDmg, 'GRAVITY SWAP!');
-    } else {
+    } else if (preview.kind === 'brazier_hit') {
+    detonateBrazier(state, targetX, targetY);
+  } else if (preview.kind === 'prism_hit') {
+    const dx = Math.sign(targetX - attacker.x);
+    const dy = Math.sign(targetY - attacker.y);
+    refractPrismBeam(state, attacker, targetX, targetY, dx, dy, preview.totalDmg);
+  } else {
       addFloatingText(state, other.x, other.y, 'SWAPPED!', '#72efdd');
     }
     state.combatLog.unshift(`${attacker.name} swapped positions with ${other.name}.`);
+  } else if (preview.kind === 'brazier_hit') {
+    detonateBrazier(state, targetX, targetY);
+  } else if (preview.kind === 'prism_hit') {
+    const dx = Math.sign(targetX - attacker.x);
+    const dy = Math.sign(targetY - attacker.y);
+    refractPrismBeam(state, attacker, targetX, targetY, dx, dy, preview.totalDmg);
   } else {
     const target = preview.targetUnit;
     const roll = state.rng.next() * 100;
@@ -459,7 +511,13 @@ export function executeAbility(state, attacker, abilityIdx, targetX, targetY) {
       state.stats.misses += 1;
       addFloatingText(state, target.x, target.y, 'GLANCING MISS (SHADOW COVER)', '#bde0fe');
       state.combatLog.unshift(`${attacker.name}'s ${ability.name} glanced off ${target.name} in shadow cover!`);
-    } else {
+    } else if (preview.kind === 'brazier_hit') {
+    detonateBrazier(state, targetX, targetY);
+  } else if (preview.kind === 'prism_hit') {
+    const dx = Math.sign(targetX - attacker.x);
+    const dy = Math.sign(targetY - attacker.y);
+    refractPrismBeam(state, attacker, targetX, targetY, dx, dy, preview.totalDmg);
+  } else {
       const highTag = preview.modifiers.find((m) => m.startsWith('HIGH GROUND'));
       if (highTag) state.stats.highGroundHits += 1;
       applyDamageToUnit(state, target, preview.baseDmg, highTag || null);
@@ -474,6 +532,62 @@ export function executeAbility(state, attacker, abilityIdx, targetX, targetY) {
   return preview;
 }
 
+export function detonateBrazier(state, bx, by) {
+  const tile = getTile(state.grid, bx, by);
+  if (!tile || tile.feature !== 'brazier') return;
+  tile.feature = 'scorched';
+  tile.walkable = true;
+  state.stats.brazierBlasts += 1;
+  state.effects.push({ kind: 'brazier', fromX: bx, fromY: by, toX: bx, toY: by, age: 0, duration: 0.65 });
+  addFloatingText(state, bx, by, 'OIL BLAST +4!', '#ff8c42');
+  for (const u of state.units) {
+    if (!u.alive) continue;
+    if (Math.max(Math.abs(u.x - bx), Math.abs(u.y - by)) <= 1) {
+      applyDamageToUnit(state, u, 4);
+    }
+  }
+  state.combatLog.unshift(`Olive-Oil Brazier detonated at (${bx},${by}) for 4 AOE Fire DMG!`);
+}
+
+export function refractPrismBeam(state, attacker, px, py, inDx, inDy, dmg) {
+  const branches = [
+    [-inDy, inDx],
+    [inDy, -inDx],
+  ];
+  addFloatingText(state, px, py, 'PRISM REFRACT!', '#fff3b0');
+  const crashBonus = state.upgrades?.crashBonus || 0;
+
+  for (const [dx, dy] of branches) {
+    let endX = px;
+    let endY = py;
+    for (let step = 1; step <= 4; step++) {
+      const nx = px + dx * step;
+      const ny = py + dy * step;
+      const tile = getTile(state.grid, nx, ny);
+      if (!tile || tile.feature === 'wall') break;
+      endX = nx;
+      endY = ny;
+      if (tile.feature === 'brazier') {
+        detonateBrazier(state, nx, ny);
+        break;
+      }
+      const victim = getUnitAt(state, nx, ny);
+      if (victim) {
+        applyDamageToUnit(state, victim, dmg, 'PRISM BEAM!');
+        if (victim.alive) {
+          const kb = computeKnockbackOutcome(state, victim, dx, dy, crashBonus);
+          resolveKnockback(state, victim, kb);
+        }
+        break;
+      }
+    }
+    if (endX !== px || endY !== py) {
+      state.effects.push({ kind: 'beam', fromX: px, fromY: py, toX: endX, toY: endY, age: 0, duration: 0.55 });
+    }
+  }
+  state.combatLog.unshift(`${attacker.name} refracted Solar Beam through Crystal Prism (${px},${py})!`);
+}
+
 export function resolveKnockback(state, unit, kb) {
   if (!kb || !unit.alive) return;
   if (kb.kind === 'water_ko') {
@@ -485,6 +599,8 @@ export function resolveKnockback(state, unit, kb) {
     state.stats.waterKos += 1;
     addFloatingText(state, unit.x, unit.y, 'WATER KO!', '#48cae4');
     state.effects.push({ kind: 'splash', fromX: unit.x, fromY: unit.y, toX: unit.x, toY: unit.y, age: 0, duration: 0.65 });
+  } else if (kb.kind === 'brazier_blast') {
+    detonateBrazier(state, kb.destX, kb.destY);
   } else if (kb.kind === 'wall_crash') {
     state.stats.wallCrashes += 1;
     applyDamageToUnit(state, unit, kb.crashDmg, kb.label);
