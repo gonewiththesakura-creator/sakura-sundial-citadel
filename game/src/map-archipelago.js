@@ -45,6 +45,19 @@ export function drawArchipelagoMap(ctx, width, height, islands, completedIds, cu
   drawAegeanBackdrop(ctx, width, height, PHASE_SUNLIT, time);
   ctx.save();
 
+  // Delicate Aegean rhumb-line web radiating from compass rose
+  const rx = 74;
+  const ry = height - 142;
+  ctx.strokeStyle = 'rgba(255, 244, 210, 0.12)';
+  ctx.lineWidth = 1;
+  for (let a = 0; a < 16; a++) {
+    const ang = (a / 16) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(rx + Math.cos(ang) * 38, ry + Math.sin(ang) * 38);
+    ctx.lineTo(rx + Math.cos(ang) * 980, ry + Math.sin(ang) * 980);
+    ctx.stroke();
+  }
+
   // Sea chart grid & latitude/longitude lines (leave right side room for mission preview card)
   const mapW = width * 0.72;
   ctx.strokeStyle = 'rgba(255, 248, 225, 0.16)';
@@ -91,7 +104,15 @@ export function drawArchipelagoMap(ctx, width, height, islands, completedIds, cu
     const done = completedIds.includes(isl.id);
     const isNext = idx === currentIslandIdx;
 
-    // Outer turquoise reef & foam contour
+    // Outer bathymetric coastal shelf contours
+    drawCoastPolygon(ctx, ix, iy + 9, 86, 50, idx * 2.1);
+    ctx.strokeStyle = 'rgba(130, 248, 255, 0.24)';
+    ctx.lineWidth = 1.2;
+    ctx.setLineDash([4, 4]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Inner turquoise reef & foam contour
     drawCoastPolygon(ctx, ix, iy + 8, 72, 42, idx * 2.1);
     ctx.fillStyle = 'rgba(114, 239, 221, 0.34)';
     ctx.fill();
@@ -160,8 +181,6 @@ export function drawArchipelagoMap(ctx, width, height, islands, completedIds, cu
   });
 
   // Ornate compass rose
-  const rx = 74;
-  const ry = height - 142;
   ctx.strokeStyle = 'rgba(255, 224, 130, 0.55)';
   ctx.lineWidth = 1.6;
   ctx.beginPath();

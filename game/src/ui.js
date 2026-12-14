@@ -36,6 +36,7 @@ export function createUI(callbacks) {
     heroTitle: document.getElementById('hero-title'),
     heroStats: document.getElementById('hero-stats'),
     abilityButtons: document.getElementById('ability-buttons'),
+    forecastLabel: document.getElementById('forecast-label'),
     forecastHeadline: document.getElementById('forecast-headline'),
     forecastFormula: document.getElementById('forecast-formula'),
     statusLine: document.getElementById('status-line'),
@@ -44,6 +45,7 @@ export function createUI(callbacks) {
     mapBtn: document.getElementById('map-btn'),
     campaignTitle: document.getElementById('campaign-island-title'),
     campaignLore: document.getElementById('campaign-island-lore'),
+    campaignReadiness: document.getElementById('campaign-readiness'),
     mpTitle: document.getElementById('mp-title'),
     mpTerrain: document.getElementById('mp-terrain'),
     mpHazards: document.getElementById('mp-hazards'),
@@ -100,8 +102,9 @@ export function createUI(callbacks) {
 
       const hpPct = Math.round((unit.hp / unit.maxHp) * 100);
       const role = ROLE_TAGS[unit.archetype] || '';
+      const pips = `${unit.shield > 0 ? '<span class="chip-pip shield" title="Shield"></span>' : ''}${unit.team === 'hero' && !unit.acted ? '<span class="chip-pip charge" title="Action Ready"></span>' : ''}`;
       chip.innerHTML = `
-        <span class="chip-top"><span class="chip-name">${unit.name}</span><span class="chip-role">${role}</span></span>
+        <span class="chip-top"><span class="chip-name">${unit.name}</span><span class="chip-role">${role}</span>${pips}</span>
         <span class="chip-hp-bar"><span style="width:${hpPct}%"></span></span>
       `;
       if (unit.team === 'hero') {
@@ -127,15 +130,21 @@ export function createUI(callbacks) {
         el.abilityButtons.appendChild(btn);
       });
 
-      // Live Attack Forecast Breakdown Card
+      // Live Attack Forecast Breakdown Card OR Combat Resolution Summary
       const ab = hero.abilities[state.selectedAbilityIdx];
       const hovered = state.hoveredTile;
       const isTarget = hovered && state.targetTiles.some((t) => t.x === hovered.x && t.y === hovered.y);
       const fc = isTarget && ab ? computeDamageForecast(state, hero, ab, hovered.x, hovered.y) : null;
       if (fc) {
+        if (el.forecastLabel) el.forecastLabel.textContent = 'ATTACK FORECAST';
         el.forecastHeadline.textContent = `${fc.abilityName}: ${fc.headline}`;
         el.forecastFormula.textContent = fc.formula;
+      } else if (state.lastResolution) {
+        if (el.forecastLabel) el.forecastLabel.textContent = 'COMBAT RESOLUTION';
+        el.forecastHeadline.textContent = state.lastResolution.title;
+        el.forecastFormula.textContent = state.lastResolution.summary;
       } else {
+        if (el.forecastLabel) el.forecastLabel.textContent = 'ATTACK FORECAST';
         el.forecastHeadline.textContent = ab ? `${ab.name} · Ready` : 'Select Ability';
         el.forecastFormula.textContent = 'Hover dashed target tile for DMG, Hit% & Push';
       }
@@ -143,6 +152,7 @@ export function createUI(callbacks) {
       el.heroTitle.textContent = 'Select a Hero';
       el.heroStats.textContent = '';
       el.abilityButtons.innerHTML = '';
+      if (el.forecastLabel) el.forecastLabel.textContent = 'ATTACK FORECAST';
       el.forecastHeadline.textContent = 'Hover target to preview DMG';
       el.forecastFormula.textContent = 'Terrain, Sundial & Push physics';
     }
@@ -155,7 +165,7 @@ export function createUI(callbacks) {
     el.endTurnBtn.textContent = state.outcome === 'defeat' ? 'Retry Island' : 'End Turn [Space]';
   }
 
-  function renderCampaignOverlay(currentIslandIdx, completedIds, totalShards) {
+  function renderCampaignOverlay(currentIslandIdx, completedIds, totalShards, purchasedIds = [], modifiers = {}) {
     const isl = ISLAND_CAMPAIGN[currentIslandIdx] || ISLAND_CAMPAIGN[0];
     const isDone = completedIds.includes(isl.id);
     const flat = isl.rows.join('');
@@ -171,8 +181,12 @@ export function createUI(callbacks) {
       enemyCounts[name] = (enemyCounts[name] || 0) + 1;
     }
 
+    const totalHp = HERO_TEMPLATES.reduce((sum, h) => sum + h.maxHp, 0) + (modifiers.wardenHp || 0);
     el.campaignTitle.textContent = `Island ${currentIslandIdx + 1}/5: ${isl.name} — ${isl.subtitle}`;
-    el.campaignLore.textContent = `${isl.lore} (Squad Solar Shards: ${totalShards})`;
+    el.campaignLore.textContent = isl.lore;
+    if (el.campaignReadiness) {
+      el.campaignReadiness.textContent = `Squad HP ${totalHp}/${totalHp} · ${purchasedIds.length} Relics Equipped · ${totalShards} Shards`;
+    }
     el.mpTitle.textContent = `${currentIslandIdx + 1}. ${isl.name}`;
     el.mpTerrain.innerHTML = `<strong>Terrain:</strong> 3-Elevation Limestone &amp; Sea Cliffs`;
     el.mpHazards.innerHTML = `<strong>Hazards:</strong> ${hazards.join(' · ')}`;
@@ -190,22 +204,42 @@ export function createUI(callbacks) {
          <span class="stat-pill">High Ground: ${lastOutcomeStats.highGroundHits}</span>`
       : `<span class="stat-pill">Squad Armory · Equip Solar Relics</span>`;
 
-    // Hero loadout cards with portrait silhouettes & stat delta previews
+    // Hero loadout cards with portrait silhouettes & visual stat bars + relic deltas
     el.armorySquadRow.innerHTML = '';
     for (const h of HERO_TEMPLATES) {
       const card = document.createElement('div');
       card.className = 'squad-loadout-card';
+      const hpBonus = h.id === 'warden' ? modifiers.wardenHp || 0 : 0;
+      const dmgBase = h.abilities[0].damage;
+      const dmgBonus = h.id === 'lancer' ? modifiers.lancerDmg || 0 : 0;
       const moveBonus = modifiers.moveBonus || 0;
-      const dmgDelta = h.id === 'lancer' && modifiers.lancerDmg ? `DMG 4 → ${4 + modifiers.lancerDmg}` :
-        h.id === 'arcanist' && modifiers.beamRange ? `Range 4 → ${4 + modifiers.beamRange}` :
-        h.id === 'warden' && modifiers.wardenHp ? `HP 15 → ${15 + modifiers.wardenHp}` :
-        `HP ${h.maxHp} · Move ${h.move}${moveBonus ? ` → ${h.move + moveBonus}` : ''}`;
-      const extra = modifiers.startShield ? ` · +${modifiers.startShield} Shield` : '';
+      const rngBase = h.abilities[0].rangeMax;
+      const rngBonus = h.id === 'arcanist' ? modifiers.beamRange || 0 : 0;
+
+      const makeBar = (label, base, bonus, maxVal, unitLabel = '') => {
+        const bPct = Math.min(100, Math.round((base / maxVal) * 100));
+        const dPct = Math.min(100 - bPct, Math.round((bonus / maxVal) * 100));
+        const deltaText = bonus > 0 ? `<span class="sbar-delta">+${bonus}${unitLabel}</span>` : '';
+        return `
+          <div class="sbar-item">
+            <div class="sbar-label"><span>${label} ${base + bonus}</span>${deltaText}</div>
+            <div class="sbar-track"><span class="sbar-base" style="width:${bPct}%"></span><span class="sbar-bonus" style="width:${dPct}%"></span></div>
+          </div>`;
+      };
+
       card.innerHTML = `
-        <div class="squad-portrait">${PORTRAIT_SVGS[h.id] || ''}</div>
-        <div class="squad-meta">
-          <h4>${h.name} · ${h.title}</h4>
-          <div class="squad-deltas">${dmgDelta}${extra}</div>
+        <div class="squad-head">
+          <div class="squad-portrait">${PORTRAIT_SVGS[h.id] || ''}</div>
+          <div class="squad-meta">
+            <h4>${h.name}</h4>
+            <div class="squad-deltas">${h.title}</div>
+          </div>
+        </div>
+        <div class="squad-stat-bars">
+          ${makeBar('HP', h.maxHp, hpBonus, 20)}
+          ${makeBar('DMG', dmgBase, dmgBonus, 8, ' DMG')}
+          ${makeBar('MOVE', h.move, moveBonus, 6, ' MOV')}
+          ${makeBar('RNG', rngBase, rngBonus, 6, ' RNG')}
         </div>
       `;
       el.armorySquadRow.appendChild(card);

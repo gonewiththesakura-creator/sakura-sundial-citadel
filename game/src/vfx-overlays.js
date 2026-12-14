@@ -22,14 +22,14 @@ export function drawTacticalOverlays(ctx, geo, state, time, canvasW) {
     ctx.restore();
   }
 
-  // 2. Attack range tiles (coral-crimson dashed outline under units' feet)
+  // 2. Attack range tiles (clean outline under units' feet, never obscuring enemy bodies)
   for (const tg of state.targetTiles) {
     const t = getTile(grid, tg.x, tg.y);
     if (!t) continue;
     const pos = geo.gridToScreen(tg.x, tg.y, Math.max(0, t.elev));
     ctx.save();
-    drawDiamond(ctx, pos.x, pos.y, geo.TILE_W - 12, geo.TILE_H - 7);
-    ctx.fillStyle = 'rgba(255, 196, 60, 0.14)';
+    drawDiamond(ctx, pos.x, pos.y, geo.TILE_W - 14, geo.TILE_H - 8);
+    ctx.fillStyle = 'rgba(255, 196, 60, 0.08)';
     ctx.fill();
     ctx.strokeStyle = '#ff9f43';
     ctx.lineWidth = 2.4;
@@ -121,13 +121,14 @@ export function drawTacticalOverlays(ctx, geo, state, time, canvasW) {
         const pB = geo.gridToScreen(state.hoveredTile.x, state.hoveredTile.y, Math.max(0, tTile ? tTile.elev : 0));
 
         ctx.save();
+        // Sleek curved strike trajectory from attacker's weapon tip straight into target
         ctx.strokeStyle = '#ffcf48';
         ctx.lineWidth = 3.8;
-        ctx.shadowColor = 'rgba(255, 190, 40, 0.75)';
-        ctx.shadowBlur = 9;
+        ctx.shadowColor = 'rgba(255, 190, 40, 0.8)';
+        ctx.shadowBlur = 10;
         ctx.beginPath();
-        ctx.moveTo(pA.x, pA.y - 24);
-        ctx.quadraticCurveTo((pA.x + pB.x) / 2, Math.min(pA.y, pB.y) - 72, pB.x, pB.y - 22);
+        ctx.moveTo(pA.x + 16, pA.y - 46);
+        ctx.quadraticCurveTo((pA.x + pB.x) / 2 + 12, Math.min(pA.y, pB.y) - 82, pB.x, pB.y - 26);
         ctx.stroke();
 
         if (forecast.kb) {
@@ -200,13 +201,20 @@ export function drawTacticalOverlays(ctx, geo, state, time, canvasW) {
     ctx.save();
     ctx.globalAlpha = Math.max(0, 1 - t);
     if (fx.kind === 'beam') {
-      ctx.strokeStyle = '#fff3b0';
+      ctx.strokeStyle = '#fff8c9';
       ctx.lineWidth = 12 * (1 - t * 0.55);
       ctx.shadowColor = '#ffd166';
-      ctx.shadowBlur = 20;
+      ctx.shadowBlur = 22;
       ctx.beginPath();
       ctx.moveTo(p1.x, p1.y - 28);
       ctx.lineTo(p2.x, p2.y - 22);
+      ctx.stroke();
+      // Caustic prism beam reflection highlights on target tile
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = '#72efdd';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.ellipse(p2.x, p2.y - 2, 20 + t * 14, 10 + t * 7, 0, 0, Math.PI * 2);
       ctx.stroke();
     } else if (fx.kind === 'splash') {
       for (let r = 0; r < 2; r++) {
@@ -217,13 +225,23 @@ export function drawTacticalOverlays(ctx, geo, state, time, canvasW) {
         ctx.stroke();
       }
     } else if (fx.kind === 'brazier') {
-      ctx.fillStyle = 'rgba(255, 118, 38, 0.38)';
+      ctx.fillStyle = 'rgba(255, 118, 38, 0.42)';
       ctx.beginPath();
       ctx.ellipse(p2.x, p2.y - 6, 62 + t * 30, 32 + t * 15, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = '#ffd166';
       ctx.lineWidth = 3.2;
       ctx.stroke();
+      // Glowing ember sparks around brazier blast
+      ctx.fillStyle = '#ffe066';
+      for (let e = 0; e < 8; e++) {
+        const ea = (e / 8) * Math.PI * 2 + time * 1.4;
+        const ex = p2.x + Math.cos(ea) * (36 + t * 22);
+        const ey = p2.y - 12 + Math.sin(ea) * (18 + t * 11);
+        ctx.beginPath();
+        ctx.arc(ex, ey, 2.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
     } else {
       ctx.strokeStyle = '#ffd166';
       ctx.lineWidth = 3.2;

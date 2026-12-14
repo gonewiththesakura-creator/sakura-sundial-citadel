@@ -185,6 +185,23 @@ body {
   color: #cdebf5;
 }
 
+.chip-pip {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.chip-pip.shield {
+  background: #48cae4;
+  box-shadow: 0 0 4px #48cae4;
+}
+
+.chip-pip.charge {
+  background: #ffd166;
+  box-shadow: 0 0 4px #ffd166;
+}
+
 .turn-chip.hero {
   border-color: rgba(56, 217, 169, 0.65);
 }
@@ -487,6 +504,18 @@ body {
   color: #d9eef7;
 }
 
+.campaign-readiness {
+  margin-top: 4px;
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 800;
+  color: #72efdd;
+  background: rgba(72, 202, 228, 0.14);
+  border: 1px solid rgba(114, 239, 221, 0.45);
+  padding: 2px 9px;
+  border-radius: 7px;
+}
+
 .campaign-btns {
   display: flex;
   gap: 10px;
@@ -558,12 +587,61 @@ body {
 
 .squad-loadout-card {
   display: flex;
-  align-items: center;
-  gap: 10px;
-  background: rgba(25, 48, 70, 0.85);
-  border: 1.5px solid rgba(114, 239, 221, 0.4);
+  flex-direction: column;
+  gap: 6px;
+  background: rgba(25, 48, 70, 0.88);
+  border: 1.5px solid rgba(114, 239, 221, 0.42);
   border-radius: 11px;
-  padding: 7px 10px;
+  padding: 8px 11px;
+}
+
+.squad-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.squad-stat-bars {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 4px 10px;
+}
+
+.sbar-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sbar-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #cdebf5;
+}
+
+.sbar-delta {
+  color: #51cf66;
+  font-weight: 800;
+}
+
+.sbar-track {
+  height: 4px;
+  background: rgba(0, 0, 0, 0.42);
+  border-radius: 3px;
+  overflow: hidden;
+  display: flex;
+}
+
+.sbar-base {
+  height: 100%;
+  background: #48cae4;
+}
+
+.sbar-bonus {
+  height: 100%;
+  background: #51cf66;
 }
 
 .squad-portrait {

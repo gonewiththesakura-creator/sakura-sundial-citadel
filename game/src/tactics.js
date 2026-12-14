@@ -73,6 +73,7 @@ export function createBattleState(islandIndex, seed, upgrades = {}) {
     targetTiles: [],
     previewMovePath: [],
     hoveredTile: null,
+    lastResolution: null,
     floatingTexts: [],
     effects: [],
     combatLog: ['Turn 1: Sunlit Zenith (+1 Solar DMG). Select a hero & strike!'],
@@ -267,6 +268,10 @@ export function executeAbility(state, attacker, abilityIdx, targetX, targetY) {
   }
 
   checkOutcome(state);
+  state.lastResolution = {
+    title: `${attacker.name} · ${ability.name}`,
+    summary: preview.headline,
+  };
   return preview;
 }
 

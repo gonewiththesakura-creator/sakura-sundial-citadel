@@ -216,20 +216,67 @@ export function drawSteppedTile(ctx, geo, tile, grid, isDusk, time) {
   ctx.fillStyle = pal.right;
   ctx.fill();
 
-  ctx.strokeStyle = 'rgba(55, 28, 16, 0.22)';
+  ctx.strokeStyle = 'rgba(55, 28, 16, 0.24)';
   ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  ctx.moveTo(cx - hw, cy + 12);
-  ctx.lineTo(cx, cy + hh + 12);
-  ctx.lineTo(cx + hw, cy + 12);
-  ctx.stroke();
+  // Ashlar masonry courses on left & right cliff faces
+  for (let course = 14; course < depth; course += 14) {
+    ctx.beginPath();
+    ctx.moveTo(cx - hw, cy + course);
+    ctx.lineTo(cx, cy + hh + course);
+    ctx.lineTo(cx + hw, cy + course);
+    ctx.stroke();
+  }
+  // Staggered vertical stone joints
+  for (const frac of [0.35, 0.7]) {
+    ctx.beginPath();
+    ctx.moveTo(cx - hw * frac, cy + hh * (1 - frac));
+    ctx.lineTo(cx - hw * frac, cy + hh * (1 - frac) + Math.min(14, depth));
+    ctx.moveTo(cx + hw * frac, cy + hh * (1 - frac) + 14);
+    ctx.lineTo(cx + hw * frac, cy + hh * (1 - frac) + Math.min(28, depth));
+    ctx.stroke();
+  }
 
   drawDiamond(ctx, cx, cy, TILE_W, TILE_H);
   ctx.fillStyle = pal.top;
   ctx.fill();
   ctx.strokeStyle = pal.rim;
-  ctx.lineWidth = 1.5;
+  ctx.lineWidth = 1.6;
   ctx.stroke();
+
+  // Crisp sunlit top-left limestone slab bevel highlight
+  ctx.beginPath();
+  ctx.moveTo(cx - hw + 2, cy);
+  ctx.lineTo(cx, cy - hh + 1.5);
+  ctx.lineTo(cx + hw - 2, cy);
+  ctx.strokeStyle = isDusk ? 'rgba(255, 224, 178, 0.42)' : 'rgba(255, 255, 245, 0.78)';
+  ctx.lineWidth = 1.8;
+  ctx.stroke();
+
+  // Directional cast shadow from elevated west/north neighbors matching Sundial angle
+  const west = getTile(grid, tile.x - 1, tile.y);
+  const north = getTile(grid, tile.x, tile.y - 1);
+  const dropW = west && west.type !== 'water' && west.elev > tile.elev;
+  const dropN = north && north.type !== 'water' && north.elev > tile.elev;
+  if (dropW || dropN) {
+    ctx.save();
+    ctx.fillStyle = isDusk ? 'rgba(24, 34, 58, 0.34)' : 'rgba(65, 42, 24, 0.16)';
+    const reach = isDusk ? 0.56 : 0.32;
+    ctx.beginPath();
+    if (dropW) {
+      ctx.moveTo(cx - hw, cy);
+      ctx.lineTo(cx, cy - hh);
+      ctx.lineTo(cx + hw * reach, cy - hh + hh * reach);
+      ctx.lineTo(cx - hw + hw * reach, cy + hh * reach);
+    } else {
+      ctx.moveTo(cx, cy - hh);
+      ctx.lineTo(cx + hw, cy);
+      ctx.lineTo(cx + hw - hw * reach, cy + hh * reach);
+      ctx.lineTo(cx - hw * reach, cy - hh + hh * reach);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
 
   // Inner courtyard bevel + terracotta parapet trim on high ground (elev 2)
   drawDiamond(ctx, cx, cy, TILE_W - 14, TILE_H - 7);
@@ -275,9 +322,10 @@ export function drawCitadelProp(ctx, geo, tile, isDusk, time) {
   ctx.save();
 
   if (tile.feature === 'wall') {
-    ctx.fillStyle = 'rgba(20, 35, 45, 0.26)';
+    const shLen = isDusk ? 26 : 13;
+    ctx.fillStyle = isDusk ? 'rgba(20, 30, 50, 0.34)' : 'rgba(20, 35, 45, 0.24)';
     ctx.beginPath();
-    ctx.ellipse(cx + 10, cy + 3, 22, 11, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx + shLen, cy + 4, 24, 11, 0.18, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = isDusk ? '#b8a184' : '#e0d2b8';
     ctx.fillRect(cx - 16, cy - 10, 32, 12);
@@ -323,6 +371,14 @@ export function drawCitadelProp(ctx, geo, tile, isDusk, time) {
     ctx.fill();
 
     const flicker = Math.sin(time * 9 + tile.x) * 2.5;
+    // Warm flickering firelight pool on stone beneath Brazier
+    const fireGlow = ctx.createRadialGradient(cx, cy - 4, 4, cx, cy - 4, isDusk ? 46 : 30);
+    fireGlow.addColorStop(0, isDusk ? 'rgba(255, 168, 56, 0.48)' : 'rgba(255, 180, 70, 0.26)');
+    fireGlow.addColorStop(1, 'rgba(255, 120, 30, 0)');
+    ctx.fillStyle = fireGlow;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy - 2, isDusk ? 46 : 30, isDusk ? 23 : 15, 0, 0, Math.PI * 2);
+    ctx.fill();
     ctx.fillStyle = 'rgba(255, 145, 40, 0.3)';
     ctx.beginPath();
     ctx.arc(cx, cy - 28, 20, 0, Math.PI * 2);
@@ -390,9 +446,11 @@ export function drawCitadelProp(ctx, geo, tile, isDusk, time) {
 
     const sway = Math.sin(time * 1.8 + tile.x) * 1.8;
     const puffs = [
-      { dx: -13 + sway, dy: -33, r: 15, col: isDusk ? '#4a6b52' : '#6b9467' },
-      { dx: 13 + sway, dy: -31, r: 14, col: isDusk ? '#3e5c47' : '#588157' },
-      { dx: sway, dy: -41, r: 17, col: isDusk ? '#5f8266' : '#84a97c' },
+      { dx: -15 + sway, dy: -32, r: 14, col: isDusk ? '#3f5f47' : '#588157' },
+      { dx: 15 + sway, dy: -31, r: 13, col: isDusk ? '#38543f' : '#4e754d' },
+      { dx: -6 + sway, dy: -41, r: 15, col: isDusk ? '#55795d' : '#749b6c' },
+      { dx: 8 + sway, dy: -39, r: 14, col: isDusk ? '#658b6c' : '#8ab17d' },
+      { dx: sway, dy: -46, r: 13, col: isDusk ? '#759a7b' : '#a3c48e' },
     ];
     for (const p of puffs) {
       ctx.beginPath();

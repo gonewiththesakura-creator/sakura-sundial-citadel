@@ -175,7 +175,13 @@ export function startSundialGame(canvas) {
     if (campaign.screen === 'battle' && battle) {
       ui.renderBattleHud(battle, campaign.totalShards, audio.isMuted());
     } else if (campaign.screen === 'campaign') {
-      ui.renderCampaignOverlay(campaign.currentIslandIdx, campaign.completedIds, campaign.totalShards);
+      ui.renderCampaignOverlay(
+        campaign.currentIslandIdx,
+        campaign.completedIds,
+        campaign.totalShards,
+        campaign.purchasedIds,
+        computeUpgradeModifiers()
+      );
     } else if (campaign.screen === 'armory') {
       ui.renderArmoryOverlay(
         campaign.lastOutcomeStats,
@@ -297,6 +303,7 @@ export function startSundialGame(canvas) {
   function applyShotScene(mode) {
     if (mode === 'campaign') {
       campaign.completedIds = [0, 1];
+      campaign.purchasedIds = ['bronze_spearhead', 'prism_focus'];
       campaign.currentIslandIdx = 2;
       campaign.totalShards = 6;
       campaign.screen = 'campaign';
@@ -356,6 +363,10 @@ export function startSundialGame(canvas) {
       addFloatingText(battle, 5, 3, 'OIL BLAST +4!', '#ff8c42');
       addFloatingText(battle, 0, 4, 'GLANCING MISS · DUSK (+15%) + COVER (-25%)', '#bde0fe');
       addFloatingText(battle, 3, 3, 'WATER KO!', '#48cae4');
+      battle.lastResolution = {
+        title: 'PRISM 3 + WALL +3 + OIL +4 = 10 DMG · WATER KO!',
+        summary: 'Mortar MISSED: Dusk Shadow (+15%) + Olive Cover (-25%)',
+      };
       battle.combatLog.unshift('Lyra refracted Solar Beam off Crystal Prism -> OIL BLAST +4 & WATER KO!');
       refreshSelectionOverlays();
       syncUI();

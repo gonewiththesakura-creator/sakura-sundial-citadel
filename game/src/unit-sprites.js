@@ -11,15 +11,28 @@ export function drawTacticalUnit(ctx, geo, unit, tile, isSelected, isHovered, ti
 
   ctx.save();
 
-  // Selection / target reticle drawn cleanly under the unit's feet
+  // Selection / target reticle drawn cleanly under the unit's feet (never covering sprite)
   if (isSelected) {
     drawDiamond(ctx, pos.x, pos.y, geo.TILE_W * 0.72, geo.TILE_H * 0.72);
     ctx.strokeStyle = '#ffe066';
     ctx.lineWidth = 3.2;
     ctx.stroke();
+  } else if (isHovered && unit.team === 'enemy') {
+    ctx.strokeStyle = '#ffcf48';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(pos.x, pos.y + 2, 27, 13.5, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = '#ff5c6c';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 4]);
+    ctx.beginPath();
+    ctx.ellipse(pos.x, pos.y + 2, 33, 16.5, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
   } else if (isHovered) {
     drawDiamond(ctx, pos.x, pos.y, geo.TILE_W * 0.68, geo.TILE_H * 0.68);
-    ctx.strokeStyle = unit.team === 'enemy' ? '#ff9f43' : 'rgba(255, 255, 255, 0.85)';
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
     ctx.lineWidth = 2.6;
     ctx.stroke();
   }
@@ -199,22 +212,31 @@ export function drawTacticalUnit(ctx, geo, unit, tile, isSelected, isHovered, ti
     ctx.arc(0, -18, 4.8, 0, Math.PI * 2);
     ctx.fill();
   } else {
-    ctx.fillStyle = bodyCol;
+    // Clockwork Gale Harrier hovering high above its shadow with bright Aegean cobalt wings
+    ctx.fillStyle = flash ? '#ffffff' : '#4a8ea6';
     ctx.beginPath();
-    ctx.moveTo(0, -37);
-    ctx.lineTo(25, -26);
-    ctx.lineTo(8, -16);
-    ctx.lineTo(0, -7);
-    ctx.lineTo(-8, -16);
-    ctx.lineTo(-25, -26);
+    ctx.moveTo(0, -48);
+    ctx.lineTo(26, -34);
+    ctx.lineTo(9, -24);
+    ctx.lineTo(0, -14);
+    ctx.lineTo(-9, -24);
+    ctx.lineTo(-26, -34);
     ctx.closePath();
     ctx.fill();
     ctx.strokeStyle = trimCol;
     ctx.lineWidth = 2.4;
     ctx.stroke();
-    ctx.fillStyle = '#ffe066';
+    ctx.fillStyle = '#d9f2f7';
     ctx.beginPath();
-    ctx.arc(0, -23, 4.2, 0, Math.PI * 2);
+    ctx.moveTo(-16, -33);
+    ctx.lineTo(0, -40);
+    ctx.lineTo(16, -33);
+    ctx.strokeStyle = '#ffe066';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.fillStyle = '#ffdf6b';
+    ctx.beginPath();
+    ctx.arc(0, -31, 4.5, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.restore();
